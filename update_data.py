@@ -1,35 +1,166 @@
-import json, time, requests
+import json, time, requests, urllib3
 import pandas as pd
 import yfinance as yf
 from datetime import datetime, timedelta
 
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+# 備用產業代碼對照表（當櫃買中心回傳數字代碼時使用）
+SECTOR_CODE_MAP = {
+    "01": "水泥工業", "02": "食品工業", "03": "塑膠工業", "04": "紡織纖維",
+    "05": "電機機械", "06": "電器電纜", "08": "玻璃陶瓷", "09": "造紙工業",
+    "10": "鋼鐵工業", "11": "橡膠工業", "12": "汽車工業", "14": "建材營造",
+    "15": "航運業", "16": "觀光餐旅", "17": "金融保險", "18": "貿易百貨",
+    "20": "其他業", "21": "化學工業", "22": "生技醫療業", "23": "油電燃氣業",
+    "24": "半導體業", "25": "電腦及週邊設備業", "26": "光電業", "27": "通信網路業",
+    "28": "電子零組件業", "29": "電子通路業", "30": "資訊服務業", "31": "其他電子業",
+    "32": "文化創意業", "33": "農業科技業", "34": "電子商務", "35": "綠能環保",
+    "36": "數位雲端", "37": "運動休閒", "38": "居家生活"
+}
+
+def fetch_open_json(url):
+    try:
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=25, verify=False)
+        data = r.json()
+        return data if isinstance(data, list) else []
+    except Exception as e:
+        print(f"抓取失敗 {url}: {e}")
+        return []
+
+def find_col(row, keywords):
+    for k in row.keys():
+        if all(kw in k for kw in keywords):
+            return k
+    return None
+
+def to_float(val):
+    if val is None:
+        return 0.0
+    s = str(val).replace(",", "").replace("%", "").strip()
+    if s in ["", "-", "N/A", "不適用", "None", "nan"]:
+        return 0.0
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
 def get_all_tw_stocks():
-    """向 FinMind 一次請求取得全台股上市櫃清單與官方產業分類"""
+    """取得全台股上市櫃清單與統一中文產業分類"""
     url = "https://api.finmindtrade.com/api/v4/data"
-    r = requests.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=20).json()
-    df = pd.DataFrame(r.get("data", []))
-    if df.empty:
-        return pd.DataFrame()
-    # 僅保留 4 碼普通股，排除 ETF、權證、存託憑證與其他非產業類別
-    df = df[df["stock_id"].str.match(r"^[1-9]\d{3}$")]
-    exclude = ["ETF", "ETN", "受益證券", "存託憑證", "指數投資證券", "其他", ""]
-    df = df[~df["industry_category"].isin(exclude)]
-    df = df[df["type"].isin(["twse", "tpex"])]
-    return df.drop_duplicates(subset=["stock_id"])[["stock_id", "stock_name", "industry_category", "type"]]
+    try:
+        r = requests.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=20).json()
+        df = pd.DataFrame(r.get("data", []))
+        if not df.empty:
+            df = df[df["stock_id"].str.match(r"^[1-9]\d{3}$")]
+            exclude = ["ETF", "ETN", "受益證券", "存託憑證", "指數投資證券", "其他", ""]
+            df = df[~df["industry_category"].isin(exclude)]
+            df = df[df["type"].isin(["twse", "tpex"])]
+            return df.drop_duplicates(subset=["stock_id"])[["stock_id", "stock_name", "industry_category", "type"]]
+    except Exception as e:
+        print(f"FinMind 清單讀取異常: {e}")
+    return pd.DataFrame()
+
+def fetch_monthly_revenue_bigdata(stock_sector_map):
+    """抓取證交所與櫃買中心全市場最新月營收，計算實體產業循環四象限"""
+    twse_rev = fetch_open_json("https://openapi.twse.com.tw/v1/opendata/t187ap05_L")
+    tpex_rev = fetch_open_json("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")
+    all_rows = twse_rev + tpex_rev
+
+    rev_month = ""
+    stock_rev_map = {}   # {code: {"yoy": float, "mom": float}}
+    sector_agg = {}      # {sector: {"count": int, "curr": float, "last_yr": float, "prev_mo": float, "ytd_curr": float, "ytd_last_yr": float}}
+
+    for row in all_rows:
+        c_code = find_col(row, ["公司代號"])
+        if not c_code:
+            continue
+        code = str(row.get(c_code, "")).strip()
+        if len(code) != 4 or not code.isdigit() or code.startswith("0"):
+            continue
+
+        if not rev_month:
+            c_ym = find_col(row, ["資料年月"])
+            if c_ym and row.get(c_ym):
+                ym = str(row[c_ym]).strip()
+                rev_month = f"{ym[:-2]}/{ym[-2:]}" if len(ym) >= 4 else ym
+
+        # 決定產業名稱
+        sector = stock_sector_map.get(code, "")
+        if not sector:
+            c_sec = find_col(row, ["產業別"])
+            raw_sec = str(row.get(c_sec, "")).strip() if c_sec else ""
+            sector = SECTOR_CODE_MAP.get(raw_sec, raw_sec)
+        if not sector or sector in ["其他", "其他業", "ETF", "存託憑證"]:
+            continue
+
+        curr = to_float(row.get(find_col(row, ["當月營收"])))
+        prev_mo = to_float(row.get(find_col(row, ["上月營收"])))
+        last_yr = to_float(row.get(find_col(row, ["去年當月營收"])))
+        ytd_curr = to_float(row.get(find_col(row, ["當月累計營收"])))
+        ytd_last_yr = to_float(row.get(find_col(row, ["去年累計營收"])))
+        yoy = to_float(row.get(find_col(row, ["去年同月增減"])))
+        mom = to_float(row.get(find_col(row, ["上月比較增減"])))
+
+        if curr <= 0 or last_yr <= 0:
+            continue
+
+        stock_rev_map[code] = {"yoy": round(yoy, 1), "mom": round(mom, 1)}
+
+        if sector not in sector_agg:
+            sector_agg[sector] = {"count": 0, "curr": 0.0, "last_yr": 0.0, "prev_mo": 0.0, "ytd_curr": 0.0, "ytd_last_yr": 0.0}
+        sector_agg[sector]["count"] += 1
+        sector_agg[sector]["curr"] += curr
+        sector_agg[sector]["last_yr"] += last_yr
+        sector_agg[sector]["prev_mo"] += prev_mo
+        sector_agg[sector]["ytd_curr"] += ytd_curr
+        sector_agg[sector]["ytd_last_yr"] += ytd_last_yr
+
+    sector_list = []
+    sector_stage_map = {}
+    for sec, d in sector_agg.items():
+        if d["last_yr"] <= 0:
+            continue
+        rev_yoy = ((d["curr"] - d["last_yr"]) / d["last_yr"]) * 100.0
+        ytd_yoy = ((d["ytd_curr"] - d["ytd_last_yr"]) / d["ytd_last_yr"]) * 100.0 if d["ytd_last_yr"] > 0 else rev_yoy
+        momentum = rev_yoy - ytd_yoy
+        # 若為1月份（單月YoY等於累計YoY），改用整體月增率作為邊際動能參考
+        if abs(momentum) < 0.05 and d["prev_mo"] > 0:
+            momentum = ((d["curr"] - d["prev_mo"]) / d["prev_mo"]) * 100.0
+
+        if rev_yoy >= 0 and momentum >= 0:
+            stage = "擴張期"
+        elif rev_yoy < 0 and momentum >= 0:
+            stage = "復甦期"
+        elif rev_yoy >= 0 and momentum < 0:
+            stage = "趨緩期"
+        else:
+            stage = "衰退期"
+
+        sector_stage_map[sec] = stage
+        sector_list.append({
+            "sector": sec,
+            "stockCount": d["count"],
+            "revYoY": round(rev_yoy, 1),
+            "ytdYoY": round(ytd_yoy, 1),
+            "momentum": round(momentum, 1),
+            "stage": stage
+        })
+
+    return rev_month, sector_list, sector_stage_map, stock_rev_map
 
 def fetch_twse_inst_5d(dates):
-    """批次抓取近 5 個交易日證交所全市場三大法人買賣超（僅需 5 次請求）"""
-    inst_map = {} # {code: [day1_trust, day2_trust, ...], inst_5d_sum}
+    """批次抓取近 5 個交易日證交所全市場三大法人買賣超"""
+    inst_map = {}
     for d in dates:
         d_str = d.replace("-", "")
         url = f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={d_str}&selectType=ALLBUT0999"
         try:
-            r = requests.get(url, timeout=15).json()
+            r = requests.get(url, timeout=15, verify=False).json()
             if r.get("stat") == "OK" and "data" in r:
                 for row in r["data"]:
                     code = row[0].strip()
-                    if len(code) != 4: continue
-                    # 欄位: [4]外資買賣超股數, [10]投信買賣超股數
+                    if len(code) != 4:
+                        continue
                     foreign_lots = float(row[4].replace(",", "")) / 1000.0
                     trust_lots = float(row[10].replace(",", "")) / 1000.0
                     if code not in inst_map:
@@ -48,26 +179,30 @@ def main():
         print("無法取得股票清單，結束執行。")
         return
 
+    stock_sector_map = dict(zip(info_df["stock_id"], info_df["industry_category"]))
+
+    print("2. 抓取全台股真實月營收大數據...")
+    rev_month, sector_list, sector_stage_map, stock_rev_map = fetch_monthly_revenue_bigdata(stock_sector_map)
+    print(f"營收資料月份: {rev_month}，共彙整 {len(sector_list)} 個實體產業。")
+
     info_df["ticker"] = info_df.apply(
         lambda r: f"{r['stock_id']}.TW" if r["type"] == "twse" else f"{r['stock_id']}.TWO", axis=1
     )
     meta = info_df.set_index("ticker").to_dict("index")
     tickers = list(meta.keys())
-    print(f"共取得 {len(tickers)} 檔普通股，開始批次下載近半年價量...")
 
-    # 先抓台積電確認近 5 個真實交易日（自動避開假日）
     ref = yf.Ticker("2330.TW").history(period="1mo")
     recent_5_dates = [d.strftime("%Y-%m-%d") for d in ref.index[-5:]]
-    recent_5_dates.reverse() # 由新到舊排序，方便算投信連買天數
+    recent_5_dates.reverse()
 
-    print(f"2. 抓取近 5 交易日全市場法人籌碼 ({recent_5_dates[-1]} ~ {recent_5_dates[0]})...")
+    print("3. 抓取近 5 交易日全市場法人籌碼...")
     inst_map = fetch_twse_inst_5d(recent_5_dates)
 
     results = []
     batch_size = 150
     for i in range(0, len(tickers), batch_size):
         batch = tickers[i:i+batch_size]
-        print(f"3. 批次下載與計算價量 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
+        print(f"4. 批次下載價量與計算技術買賣點 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
         try:
             data = yf.download(batch, period="6mo", group_by="ticker", threads=True, progress=False)
         except Exception as e:
@@ -82,7 +217,6 @@ def main():
 
                 vol_lots = df["Volume"] / 1000.0
                 avg_vol20 = vol_lots.rolling(20).mean().iloc[-1]
-                # 流動性濾網：20日均量 < 500 張直接過濾，大幅降低雜訊
                 if pd.isna(avg_vol20) or avg_vol20 < 500:
                     continue
 
@@ -101,15 +235,19 @@ def main():
                 bias60 = round((price - ma60) / ma60 * 100, 1)
 
                 code = meta[tk]["stock_id"]
+                sec = meta[tk]["industry_category"]
                 inst_info = inst_map.get(code, {"trust_hist": [], "inst_5d": 0.0})
                 trust_days = 0
                 for v in inst_info["trust_hist"]:
-                    if v > 0: trust_days += 1
-                    else: break
+                    if v > 0:
+                        trust_days += 1
+                    else:
+                        break
                 vol_5d = float(vol_lots.tail(5).sum())
                 inst_ratio = round((inst_info["inst_5d"] / vol_5d) * 100, 1) if vol_5d > 0 else 0.0
 
-                # 買賣點訊號與防守價
+                rev_info = stock_rev_map.get(code, {"yoy": 0.0, "mom": 0.0})
+
                 signal, defense = "觀察中", ma60
                 if price > ma60 and prev_price <= prev_ma60 and vol_ratio >= 1.8:
                     signal, defense = "🟢 帶量破季線買點", ma60
@@ -123,10 +261,12 @@ def main():
                 results.append({
                     "code": code,
                     "name": meta[tk]["stock_name"],
-                    "sector": meta[tk]["industry_category"],
+                    "sector": sec,
+                    "sectorStage": sector_stage_map.get(sec, "未分類"),
                     "price": price, "ma5": ma5, "ma20": ma20, "ma60": ma60,
                     "bias60": bias60, "avgVol20": int(round(avg_vol20)), "volRatio": vol_ratio,
-                    "trustDays": trust_days, "instRatio": inst_ratio, "revYoY": 0.0,
+                    "trustDays": trust_days, "instRatio": inst_ratio,
+                    "revYoY": rev_info["yoy"], "revMom": rev_info["mom"],
                     "signal": signal, "defensePrice": defense,
                     "above60": bool(price > ma60)
                 })
@@ -134,10 +274,15 @@ def main():
                 continue
 
     now_str = (datetime.utcnow() + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
-    output = {"updatedAt": now_str, "stocks": results}
+    output = {
+        "updatedAt": now_str,
+        "revMonth": rev_month,
+        "sectors": sector_list,
+        "stocks": results
+    }
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"完成！全市場篩選後共收錄 {len(results)} 檔活躍股（20日均量 ≥ 500張）。")
+    print(f"完成！收錄 {len(sector_list)} 個實體產業與 {len(results)} 檔活躍股。")
 
 if __name__ == "__main__":
     main()
