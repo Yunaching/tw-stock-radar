@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台股產業循環選股雷達（自動更新版）</title>
+  <title>台股實體產業循環與選股雷達</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-6 font-sans">
@@ -13,14 +13,18 @@
       <div>
         <h1 class="text-2xl font-bold text-white flex items-center gap-2">
           <span class="w-2.5 h-6 bg-rose-500 rounded-full inline-block"></span>
-          台股產業循環選股雷達
+          台股實體產業循環與選股雷達
         </h1>
-        <p class="text-slate-400 text-sm mt-1">自動連動盤後資料 | 最後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span></p>
+        <p class="text-slate-400 text-sm mt-1">
+          盤後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span>
+          <span class="mx-2 text-slate-600">|</span>
+          實體營收基準月份：<span id="revMonth" class="text-amber-300 font-mono">--</span>
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
           <input type="checkbox" id="minSectorFilter" checked class="accent-amber-400 w-4 h-4" onchange="renderAll()" />
-          <span>僅顯示 ≥ 3 檔的產業</span>
+          <span>僅顯示 ≥ 5 家的產業</span>
         </label>
         <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
           <input type="checkbox" id="liqFilter" checked class="accent-cyan-400 w-4 h-4" onchange="renderAll()" />
@@ -31,17 +35,17 @@
 
     <!-- 今日預警看板 -->
     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-amber-400 mb-3">🚨 今日觸發買賣點預警 (<span id="alertCount">0</span>)</h2>
+      <h2 class="text-sm font-semibold text-amber-400 mb-3">🚨 技術面與籌碼面觸發預警 (<span id="alertCount">0</span>)</h2>
       <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm max-h-56 overflow-y-auto pr-1"></div>
     </div>
 
-    <!-- 主內容區：四象限雷達 + 個股清單 -->
+    <!-- 主內容區：實體月營收四象限雷達 + 技術籌碼個股清單 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
         <div class="flex justify-between items-start mb-2">
           <div>
-            <h2 class="text-base font-bold">產業循環四象限雷達</h2>
-            <p class="text-xs text-slate-400">滑鼠移上氣泡看數據｜點擊氣泡篩選右側個股</p>
+            <h2 class="text-base font-bold">實體產業循環四象限雷達（全台股月營收大數據）</h2>
+            <p class="text-xs text-slate-400">X軸：產業整體月營收 YoY(%)｜Y軸：營收動能 (單月YoY − 累計YoY)</p>
           </div>
           <button id="clearSectorBtn" onclick="selectSector(null)" class="hidden text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-md hover:bg-rose-500/30">
             ✕ 清除產業篩選
@@ -49,27 +53,37 @@
         </div>
         <div class="relative">
           <svg id="radarSvg" viewBox="0 0 560 440" class="w-full h-auto bg-slate-950 rounded-lg border border-slate-800 select-none"></svg>
-          <!-- 浮動提示框 -->
-          <div id="tooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 border border-slate-600 rounded-lg p-3 text-xs shadow-xl backdrop-blur-sm min-w-[170px]"></div>
+          <div id="tooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 border border-slate-600 rounded-lg p-3 text-xs shadow-xl backdrop-blur-sm min-w-[195px]"></div>
         </div>
       </div>
 
       <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <h2 class="text-base font-bold">
-            個股篩選清單 (<span id="countSpan">0</span>)
+            個股技術與籌碼清單 (<span id="countSpan">0</span>)
             <span id="activeSectorBadge" class="hidden ml-2 text-xs bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full"></span>
           </h2>
           <input id="searchInput" type="text" placeholder="搜尋代號/名稱/產業..." oninput="renderAll()"
             class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
         </div>
-        <div class="overflow-x-auto max-h-[430px] overflow-y-auto">
+
+        <!-- 實體循環階段快篩按鈕 -->
+        <div class="flex flex-wrap gap-1.5 mb-3 text-xs">
+          <button onclick="setStageFilter('ALL')" id="btn-ALL" class="stage-btn px-2.5 py-1 rounded-md bg-slate-700 text-white font-medium">全部循環</button>
+          <button onclick="setStageFilter('復甦期')" id="btn-復甦期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20">🟡 復甦期產業</button>
+          <button onclick="setStageFilter('擴張期')" id="btn-擴張期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20">🔴 擴張期產業</button>
+          <button onclick="setStageFilter('趨緩期')" id="btn-趨緩期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20">🔵 趨緩期</button>
+          <button onclick="setStageFilter('衰退期')" id="btn-衰退期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20">🟢 衰退期</button>
+        </div>
+
+        <div class="overflow-x-auto max-h-[400px] overflow-y-auto">
           <table class="w-full text-left text-sm whitespace-nowrap">
             <thead class="text-xs text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
               <tr>
                 <th class="py-2 pr-2">代號/名稱</th>
-                <th class="py-2 pr-2">產業</th>
+                <th class="py-2 pr-2">產業 (循環位置)</th>
                 <th class="py-2 pr-2">現價 / 防守價</th>
+                <th class="py-2 pr-2">單月YoY</th>
                 <th class="py-2 pr-2">投信連買</th>
                 <th class="py-2">買賣點訊號</th>
               </tr>
@@ -82,19 +96,33 @@
   </div>
 
   <script>
-    let rawData = [];
+    let rawStocks = [];
+    let rawSectors = [];
     let selectedSector = null;
+    let selectedStage = 'ALL';
 
     async function init() {
       try {
         const res = await fetch('./data.json?t=' + Date.now());
         const json = await res.json();
         document.getElementById('updatedAt').textContent = json.updatedAt || '未知';
-        rawData = json.stocks || [];
+        document.getElementById('revMonth').textContent = json.revMonth || '最新月份';
+        rawStocks = json.stocks || [];
+        rawSectors = json.sectors || [];
         renderAll();
       } catch (e) {
         document.getElementById('updatedAt').textContent = '尚未產生 data.json（請先至 GitHub Actions 執行一次）';
       }
+    }
+
+    function setStageFilter(stage) {
+      selectedStage = stage;
+      document.querySelectorAll('.stage-btn').forEach(b => {
+        b.classList.remove('ring-2', 'ring-white');
+      });
+      const activeBtn = document.getElementById('btn-' + stage);
+      if (activeBtn) activeBtn.classList.add('ring-2', 'ring-white');
+      renderAll();
     }
 
     function selectSector(sec) {
@@ -112,14 +140,22 @@
       renderAll();
     }
 
+    function stageBadgeColor(stage) {
+      if (stage === '擴張期') return 'text-rose-400';
+      if (stage === '復甦期') return 'text-amber-400';
+      if (stage === '趨緩期') return 'text-sky-400';
+      return 'text-emerald-400';
+    }
+
     function renderAll() {
       const useLiq = document.getElementById('liqFilter').checked;
-      const min3 = document.getElementById('minSectorFilter').checked;
+      const min5 = document.getElementById('minSectorFilter').checked;
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
 
-      const baseFiltered = rawData.filter(s => !useLiq || s.avgVol20 >= 500);
-      const tableFiltered = baseFiltered.filter(s =>
+      const tableFiltered = rawStocks.filter(s =>
+        (!useLiq || s.avgVol20 >= 500) &&
         (!selectedSector || s.sector === selectedSector) &&
+        (selectedStage === 'ALL' || s.sectorStage === selectedStage) &&
         (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q))
       );
 
@@ -130,113 +166,102 @@
         ? alerts.map(s => `<div class="bg-slate-950 border border-slate-800 p-3 rounded-lg">
             <div class="font-bold text-white">${s.signal}</div>
             <div class="mt-1 text-slate-300">${s.code} ${s.name} <span class="text-xs text-slate-500">(${s.sector})</span></div>
-            <div class="text-xs text-slate-400 mt-1">現價 ${s.price} | 防守 ${s.defensePrice}</div>
+            <div class="text-xs text-slate-400 mt-1">現價 ${s.price} | 防守 ${s.defensePrice} | 營收YoY ${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</div>
           </div>`).join('')
-        : '<div class="text-slate-500 col-span-full">目前無個股觸發買賣點訊號。</div>';
+        : '<div class="text-slate-500 col-span-full">目前篩選範圍內無個股觸發買賣點訊號。</div>';
 
       // 2. 個股清單
       document.getElementById('countSpan').textContent = tableFiltered.length;
       document.getElementById('stockTable').innerHTML = tableFiltered.map(s => `
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 pr-2 font-medium text-white">${s.code} ${s.name}</td>
-          <td class="py-2.5 pr-2 text-slate-400 text-xs">${s.sector}</td>
+          <td class="py-2.5 pr-2 text-xs">
+            <span class="text-slate-300">${s.sector}</span>
+            <span class="ml-1 ${stageBadgeColor(s.sectorStage)}">[${s.sectorStage}]</span>
+          </td>
           <td class="py-2.5 pr-2 font-mono">${s.price} <span class="text-xs text-rose-400">/ ${s.defensePrice}</span></td>
+          <td class="py-2.5 pr-2 font-mono ${s.revYoY >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</td>
           <td class="py-2.5 pr-2">${s.trustDays} 天</td>
           <td class="py-2.5 font-medium">${s.signal}</td>
         </tr>`).join('');
 
-      // 3. 四象限 SVG 雷達圖
-      renderRadar(baseFiltered, min3);
+      // 3. 實體月營收四象限 SVG 雷達圖
+      renderRadar(rawSectors, min5);
     }
 
-    function renderRadar(stocks, min3) {
-      const sectors = {};
-      stocks.forEach(s => {
-        if (!sectors[s.sector]) sectors[s.sector] = { total: 0, above: 0, instSum: 0 };
-        sectors[s.sector].total++;
-        if (s.above60) sectors[s.sector].above++;
-        sectors[s.sector].instSum += s.instRatio;
-      });
-
-      // 座標設定：留足邊距，避免氣泡被裁切
+    function renderRadar(sectors, min5) {
       const L = 52, R = 530, T = 26, B = 395;
       const W = R - L, H = B - T;
-      const midX = L + W * 0.5;          // X = 50%
-      const midY = B - ((5 - (-20)) / 50) * H; // Y = +5% (範圍 -20% ~ +30%)
+      // X 軸範圍: -30% ~ +50% (基準線 0% 在 37.5% 處)
+      const xMin = -30, xMax = 50, xSpan = xMax - xMin;
+      const midX = L + ((0 - xMin) / xSpan) * W;
+      // Y 軸範圍: -25% ~ +25% (基準線 0% 在正中央 50% 處)
+      const yMin = -25, yMax = 25, ySpan = yMax - yMin;
+      const midY = B - ((0 - yMin) / ySpan) * H;
 
       let html = `
-        <!-- 四象限背景 -->
-        <rect x="${L}" y="${T}" width="${midX - L}" height="${midY - T}" fill="#f59e0b" fill-opacity="0.07"/>
-        <rect x="${midX}" y="${T}" width="${R - midX}" height="${midY - T}" fill="#f43f5e" fill-opacity="0.09"/>
+        <rect x="${L}" y="${T}" width="${midX - L}" height="${midY - T}" fill="#f59e0b" fill-opacity="0.08"/>
+        <rect x="${midX}" y="${T}" width="${R - midX}" height="${midY - T}" fill="#f43f5e" fill-opacity="0.10"/>
         <rect x="${L}" y="${midY}" width="${midX - L}" height="${B - midY}" fill="#10b981" fill-opacity="0.07"/>
         <rect x="${midX}" y="${midY}" width="${R - midX}" height="${B - midY}" fill="#38bdf8" fill-opacity="0.07"/>
 
-        <!-- 格線與刻度 -->
-        ${[0, 25, 50, 75, 100].map(v => {
-          const x = L + (v / 100) * W;
+        ${[-30, -15, 0, 15, 30, 50].map(v => {
+          const x = L + ((v - xMin) / xSpan) * W;
           return `<line x1="${x}" y1="${T}" x2="${x}" y2="${B}" stroke="#1e293b" stroke-width="1"/>
-                  <text x="${x}" y="${B + 18}" text-anchor="middle" fill="#64748b" font-size="10">${v}%</text>`;
+                  <text x="${x}" y="${B + 18}" text-anchor="middle" fill="#64748b" font-size="10">${v > 0 ? '+' : ''}${v}%</text>`;
         }).join('')}
-        ${[-20, -10, 0, 5, 15, 30].map(v => {
-          const y = B - ((v + 20) / 50) * H;
+        ${[-25, -12, 0, 12, 25].map(v => {
+          const y = B - ((v - yMin) / ySpan) * H;
           return `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#1e293b" stroke-width="1"/>
                   <text x="${L - 8}" y="${y + 3}" text-anchor="end" fill="#64748b" font-size="10">${v > 0 ? '+' : ''}${v}%</text>`;
         }).join('')}
 
-        <!-- 十字基準線 -->
         <line x1="${midX}" y1="${T}" x2="${midX}" y2="${B}" stroke="#475569" stroke-dasharray="4"/>
         <line x1="${L}" y1="${midY}" x2="${R}" y2="${midY}" stroke="#475569" stroke-dasharray="4"/>
 
-        <!-- 象限角落標題 -->
-        <text x="${L + 10}" y="${T + 18}" fill="#fbbf24" font-size="12" font-weight="bold">復甦期 (谷底翻揚)</text>
-        <text x="${R - 10}" y="${T + 18}" text-anchor="end" fill="#fb7185" font-size="12" font-weight="bold">擴張期 (主升段)</text>
-        <text x="${L + 10}" y="${B - 10}" fill="#34d399" font-size="12" font-weight="bold">衰退 / 築底期</text>
-        <text x="${R - 10}" y="${B - 10}" text-anchor="end" fill="#38bdf8" font-size="12" font-weight="bold">趨緩 / 過熱期</text>
+        <text x="${L + 8}" y="${T + 18}" fill="#fbbf24" font-size="11.5" font-weight="bold">復甦期 (衰退收斂)</text>
+        <text x="${R - 8}" y="${T + 18}" text-anchor="end" fill="#fb7185" font-size="11.5" font-weight="bold">擴張期 (正成長加速)</text>
+        <text x="${L + 8}" y="${B - 10}" fill="#34d399" font-size="11.5" font-weight="bold">衰退期 (負成長惡化)</text>
+        <text x="${R - 8}" y="${B - 10}" text-anchor="end" fill="#38bdf8" font-size="11.5" font-weight="bold">趨緩期 (增速放緩)</text>
 
-        <!-- 軸標題 -->
-        <text x="${(L + R) / 2}" y="${B + 36}" text-anchor="middle" fill="#94a3b8" font-size="11">產業站上季線家數比例 (%)</text>
+        <text x="${(L + R) / 2}" y="${B + 36}" text-anchor="middle" fill="#94a3b8" font-size="11">產業整體單月營收年增率 YoY (%)</text>
       `;
 
-      // 整理氣泡資料，依家數由大到小排序（大圓畫底層、小圓畫上層）
-      const bubbles = Object.entries(sectors)
-        .filter(([_, d]) => !min3 || d.total >= 3)
-        .map(([sec, d]) => {
-          const xPct = (d.above / d.total) * 100;
-          const rawY = d.instSum / d.total;
-          const yVal = Math.max(-20, Math.min(30, rawY));
-          const cx = L + (xPct / 100) * W;
-          const cy = B - ((yVal + 20) / 50) * H;
-          const r = Math.min(22, Math.max(7, 5 + Math.sqrt(d.total) * 2.1));
-          const stage = xPct >= 50 ? (yVal >= 5 ? '擴張期' : '趨緩/過熱期') : (yVal >= 5 ? '復甦期' : '衰退/築底期');
-          const color = xPct >= 50 ? (yVal >= 5 ? '#f43f5e' : '#38bdf8') : (yVal >= 5 ? '#f59e0b' : '#10b981');
-          return { sec, total: d.total, xPct: xPct.toFixed(1), yVal: rawY.toFixed(1), cx, cy, r, stage, color };
+      const bubbles = sectors
+        .filter(d => !min5 || d.stockCount >= 5)
+        .map(d => {
+          const clampedX = Math.max(xMin, Math.min(xMax, d.revYoY));
+          const clampedY = Math.max(yMin, Math.min(yMax, d.momentum));
+          const cx = L + ((clampedX - xMin) / xSpan) * W;
+          const cy = B - ((clampedY - yMin) / ySpan) * H;
+          const r = Math.min(20, Math.max(7, 5 + Math.sqrt(d.stockCount) * 1.7));
+          const color = d.stage === '擴張期' ? '#f43f5e' : (d.stage === '復甦期' ? '#f59e0b' : (d.stage === '趨緩期' ? '#38bdf8' : '#10b981'));
+          return { ...d, cx, cy, r, color };
         })
-        .sort((a, b) => b.total - a.total);
+        .sort((a, b) => b.stockCount - a.stockCount);
 
-      // 畫氣泡
       bubbles.forEach(b => {
-        const isSel = selectedSector === b.sec;
-        const opacity = selectedSector && !isSel ? 0.25 : 0.82;
+        const isSel = selectedSector === b.sector;
+        const opacity = selectedSector && !isSel ? 0.25 : 0.84;
         html += `
           <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}"
             fill="${b.color}" fill-opacity="${opacity}"
             stroke="${isSel ? '#ffffff' : 'rgba(255,255,255,0.65)'}" stroke-width="${isSel ? 2.5 : 1}"
             class="cursor-pointer transition-opacity"
-            onclick="selectSector('${b.sec}')"
-            onmousemove="showTip(event, '${b.sec}', ${b.total}, '${b.xPct}', '${b.yVal}', '${b.stage}', '${b.color}')"
+            onclick="selectSector('${b.sector}')"
+            onmousemove="showTip(event, '${b.sector}', ${b.stockCount}, ${b.revYoY}, ${b.ytdYoY}, ${b.momentum}, '${b.stage}', '${b.color}')"
             onmouseleave="hideTip()" />`;
       });
 
-      // 智慧標籤防重疊（優先顯示較大族群，重疊的自動隱藏、滑鼠移上即顯示）
       const placedBoxes = [
-        { x1: L, y1: T, x2: L + 130, y2: T + 26 },
-        { x1: R - 130, y1: T, x2: R, y2: T + 26 },
-        { x1: L, y1: B - 26, x2: L + 120, y2: B },
-        { x1: R - 120, y1: B - 26, x2: R, y2: B }
+        { x1: L, y1: T, x2: L + 135, y2: T + 26 },
+        { x1: R - 135, y1: T, x2: R, y2: T + 26 },
+        { x1: L, y1: B - 26, x2: L + 135, y2: B },
+        { x1: R - 135, y1: B - 26, x2: R, y2: B }
       ];
 
       bubbles.forEach(b => {
-        const labelW = b.sec.length * 10 + 6;
+        const labelW = b.sector.length * 10 + 6;
         const labelH = 14;
         const candidates = [
           { x: b.cx, y: b.cy - b.r - 5 },
@@ -249,11 +274,11 @@
           const box = { x1: pos.x - labelW / 2, y1: pos.y - labelH, x2: pos.x + labelW / 2, y2: pos.y + 2 };
           if (box.x1 < L || box.x2 > R || box.y1 < T || box.y2 > B) continue;
           const hit = placedBoxes.some(p => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2));
-          if (!hit || selectedSector === b.sec) {
+          if (!hit || selectedSector === b.sector) {
             placedBoxes.push(box);
-            const txtOp = selectedSector && selectedSector !== b.sec ? 0.25 : 0.95;
+            const txtOp = selectedSector && selectedSector !== b.sector ? 0.25 : 0.95;
             html += `<text x="${pos.x}" y="${pos.y}" text-anchor="middle" fill="#f1f5f9" fill-opacity="${txtOp}"
-              font-size="10.5" font-weight="600" style="pointer-events:none; text-shadow: 0 1px 3px #020617;">${b.sec}</text>`;
+              font-size="10.5" font-weight="600" style="pointer-events:none; text-shadow: 0 1px 3px #020617;">${b.sector}</text>`;
             break;
           }
         }
@@ -262,19 +287,20 @@
       document.getElementById('radarSvg').innerHTML = html;
     }
 
-    function showTip(e, sec, total, xPct, yVal, stage, color) {
+    function showTip(e, sec, count, yoy, ytd, mom, stage, color) {
       const tip = document.getElementById('tooltip');
       const rect = e.target.closest('div').getBoundingClientRect();
       tip.innerHTML = `
-        <div class="font-bold text-sm mb-1" style="color:${color}">${sec} <span class="text-slate-400 font-normal text-xs">(${total} 檔)</span></div>
-        <div class="text-slate-300">目前階段：<span class="font-semibold text-white">${stage}</span></div>
-        <div class="text-slate-300">站上季線：<span class="font-mono text-white">${xPct}%</span></div>
-        <div class="text-slate-300">法人集中：<span class="font-mono text-white">${yVal > 0 ? '+' : ''}${yVal}%</span></div>
-        <div class="text-[11px] text-cyan-400 mt-1.5">點擊氣泡可篩選右側個股</div>
+        <div class="font-bold text-sm mb-1" style="color:${color}">${sec} <span class="text-slate-400 font-normal text-xs">(共 ${count} 家)</span></div>
+        <div class="text-slate-300">實體循環：<span class="font-semibold text-white">${stage}</span></div>
+        <div class="text-slate-300">單月營收 YoY：<span class="font-mono text-white">${yoy > 0 ? '+' : ''}${yoy}%</span></div>
+        <div class="text-slate-300">累計營收 YoY：<span class="font-mono text-white">${ytd > 0 ? '+' : ''}${ytd}%</span></div>
+        <div class="text-slate-300">邊際動能差：<span class="font-mono text-white">${mom > 0 ? '+' : ''}${mom}%</span></div>
+        <div class="text-[11px] text-cyan-400 mt-1.5">點擊氣泡可篩選該產業個股</div>
       `;
       tip.classList.remove('hidden');
-      const left = Math.min(rect.width - 185, Math.max(8, e.clientX - rect.left + 12));
-      const top = Math.min(rect.height - 115, Math.max(8, e.clientY - rect.top - 10));
+      const left = Math.min(rect.width - 205, Math.max(8, e.clientX - rect.left + 12));
+      const top = Math.min(rect.height - 135, Math.max(8, e.clientY - rect.top - 10));
       tip.style.left = left + 'px';
       tip.style.top = top + 'px';
     }
