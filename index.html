@@ -18,7 +18,7 @@
         <p class="text-slate-400 text-sm mt-1">
           盤後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span>
           <span class="mx-2 text-slate-600">|</span>
-          實體營收基準月份：<span id="revMonth" class="text-amber-300 font-mono">--</span>
+          實體營收基準：<span id="revMonth" class="text-amber-300 font-mono">--</span>
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -69,7 +69,7 @@
 
         <!-- 實體循環階段快篩按鈕 -->
         <div class="flex flex-wrap gap-1.5 mb-3 text-xs">
-          <button onclick="setStageFilter('ALL')" id="btn-ALL" class="stage-btn px-2.5 py-1 rounded-md bg-slate-700 text-white font-medium">全部循環</button>
+          <button onclick="setStageFilter('ALL')" id="btn-ALL" class="stage-btn ring-2 ring-white px-2.5 py-1 rounded-md bg-slate-700 text-white font-medium">全部循環</button>
           <button onclick="setStageFilter('復甦期')" id="btn-復甦期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20">🟡 復甦期產業</button>
           <button onclick="setStageFilter('擴張期')" id="btn-擴張期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20">🔴 擴張期產業</button>
           <button onclick="setStageFilter('趨緩期')" id="btn-趨緩期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20">🔵 趨緩期</button>
@@ -106,7 +106,8 @@
         const res = await fetch('./data.json?t=' + Date.now());
         const json = await res.json();
         document.getElementById('updatedAt').textContent = json.updatedAt || '未知';
-        document.getElementById('revMonth').textContent = json.revMonth || '最新月份';
+        const mText = json.revMonth ? `${json.revMonth} (涵蓋 ${json.revCount || 0} 家上市櫃)` : '尚未取得營收';
+        document.getElementById('revMonth').textContent = mText;
         rawStocks = json.stocks || [];
         rawSectors = json.sectors || [];
         renderAll();
@@ -192,10 +193,8 @@
     function renderRadar(sectors, min5) {
       const L = 52, R = 530, T = 26, B = 395;
       const W = R - L, H = B - T;
-      // X 軸範圍: -30% ~ +50% (基準線 0% 在 37.5% 處)
       const xMin = -30, xMax = 50, xSpan = xMax - xMin;
       const midX = L + ((0 - xMin) / xSpan) * W;
-      // Y 軸範圍: -25% ~ +25% (基準線 0% 在正中央 50% 處)
       const yMin = -25, yMax = 25, ySpan = yMax - yMin;
       const midY = B - ((0 - yMin) / ySpan) * H;
 
@@ -239,6 +238,10 @@
           return { ...d, cx, cy, r, color };
         })
         .sort((a, b) => b.stockCount - a.stockCount);
+
+      if (bubbles.length === 0) {
+        html += `<text x="${(L + R) / 2}" y="${midY - 12}" text-anchor="middle" fill="#94a3b8" font-size="13">尚無營收產業資料（請確認 GitHub Actions 已執行最新版腳本）</text>`;
+      }
 
       bubbles.forEach(b => {
         const isSel = selectedSector === b.sector;
