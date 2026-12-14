@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台股產業循環與選股戰情室 v4.0</title>
+  <title>台股產業循環與選股戰情室 v4.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-3 md:p-6 font-sans">
@@ -14,24 +14,26 @@
       <div>
         <h1 class="text-2xl font-bold text-white flex items-center gap-2.5">
           <span class="w-2.5 h-6 bg-rose-500 rounded-full inline-block"></span>
-          台股產業循環與選股戰情室 <span class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">v4.0 大數據版</span>
+          台股產業循環與選股戰情室 <span class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">v4.2 完整籌碼版</span>
         </h1>
         <p class="text-slate-400 text-xs md:text-sm mt-1">
           盤後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span>
-          <span class="mx-2 text-slate-700">|</span>
-          實體營收基準：<span id="revMonth" class="text-amber-300 font-mono">--</span>
-          <span class="mx-2 text-slate-700">|</span>
-          大盤0050近20日：<span id="benchRet" class="text-cyan-300 font-mono">--</span>
+          <span class="mx-1.5 text-slate-700">|</span>
+          營收基準：<span id="revMonth" class="text-amber-300 font-mono">--</span>
+          <span class="mx-1.5 text-slate-700">|</span>
+          集保大戶：<span id="tdccDate" class="text-purple-300 font-mono">--</span>
+          <span class="mx-1.5 text-slate-700">|</span>
+          0050近20日：<span id="benchRet" class="text-cyan-300 font-mono">--</span>
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2.5">
-        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm">
           <input type="checkbox" id="minSectorFilter" checked class="accent-amber-400 w-4 h-4" onchange="renderAll()" />
           <span>僅顯示 ≥ 5 家的產業</span>
         </label>
-        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm">
+        <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm" title="處置股自動豁免均量限制，不會被隱藏">
           <input type="checkbox" id="liqFilter" checked class="accent-cyan-400 w-4 h-4" onchange="renderAll()" />
-          <span>💧 流動性濾網 (20日均量 ≥ 500張)</span>
+          <span>💧 流動性濾網 (≥500張/含處置股)</span>
         </label>
       </div>
     </div>
@@ -40,14 +42,13 @@
     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
       <div class="flex justify-between items-center mb-2.5">
         <h2 class="text-sm font-bold text-amber-400">🚨 今日買賣點與轉折訊號預警 (<span id="alertCount">0</span> 檔)</h2>
-        <span class="text-xs text-slate-400">點擊卡片可直接開啟 35 日均線診斷圖</span>
+        <span class="text-xs text-slate-400">點擊卡片可直接開啟 35 日均線與全籌碼診斷圖</span>
       </div>
       <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs max-h-44 overflow-y-auto pr-1"></div>
     </div>
 
     <!-- 第一層：左側雙模式四象限雷達 + 右側 KPI 看板與一鍵策略快選 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- 左側雷達 (7欄) -->
       <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
         <div class="flex flex-wrap justify-between items-start gap-2 mb-2">
           <div>
@@ -66,9 +67,7 @@
         </div>
       </div>
 
-      <!-- 右側 KPI 與策略快選 (5欄) -->
       <div class="lg:col-span-5 flex flex-col justify-between gap-4">
-        <!-- 4張核心數據卡 -->
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
             <div class="text-xs text-slate-400">符合條件檔數</div>
@@ -78,10 +77,12 @@
             </div>
           </div>
           <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
-            <div class="text-xs text-slate-400">篩選結果平均量比</div>
-            <div class="mt-1 flex items-baseline gap-1">
-              <span id="kpiVolRatio" class="text-2xl font-bold text-amber-400 font-mono">0.00</span>
-              <span class="text-xs text-slate-400">倍</span>
+            <div class="text-xs text-slate-400">🤝 土洋合買 / 🔒 處置中</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span id="kpiDualInst" class="text-2xl font-bold text-cyan-400 font-mono">0</span>
+              <span class="text-xs text-slate-500">/</span>
+              <span id="kpiPunish" class="text-xl font-bold text-amber-400 font-mono">0</span>
+              <span class="text-xs text-slate-400">檔</span>
             </div>
           </div>
           <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
@@ -100,56 +101,55 @@
           </div>
         </div>
 
-        <!-- 一鍵套用循環策略快選 -->
         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex-1 flex flex-col justify-between">
           <div>
-            <h3 class="text-sm font-bold text-amber-400 flex items-center gap-1.5">⚡ 一鍵套用循環策略快選</h3>
-            <p class="text-xs text-slate-400 mt-0.5 mb-3">自動同步下方四大維度參數滑桿與篩選規則</p>
-            <div class="space-y-2.5">
-              <button onclick="applyPreset('recovery')" class="w-full text-left p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition">
+            <h3 class="text-sm font-bold text-amber-400 flex items-center gap-1.5">⚡ 一鍵套用循環與籌碼策略</h3>
+            <p class="text-xs text-slate-400 mt-0.5 mb-3">自動同步下方五大維度參數滑桿與篩選規則</p>
+            <div class="space-y-2">
+              <button onclick="applyPreset('recovery')" class="w-full text-left p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition">
                 <div class="flex justify-between items-center">
-                  <span class="font-bold text-amber-300 text-sm">套用：復甦期轉折起漲策略</span>
+                  <span class="font-bold text-amber-300 text-xs md:text-sm">套用：復甦期轉折起漲策略</span>
                   <span class="text-[11px] bg-amber-500/20 text-amber-200 px-2 py-0.5 rounded">谷底翻揚</span>
                 </div>
-                <div class="text-xs text-slate-400 mt-1">復甦期產業 ＋ 量比 ≥ 1.3x ＋ 相對大盤強勢 (RS > 0)</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">復甦期產業 ＋ 量比 ≥ 1.3x ＋ 融資使用率 ≤ 40%</div>
               </button>
 
-              <button onclick="applyPreset('expansion')" class="w-full text-left p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition">
+              <button onclick="applyPreset('expansion')" class="w-full text-left p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition">
                 <div class="flex justify-between items-center">
-                  <span class="font-bold text-rose-300 text-sm">套用：擴張期強勢主升策略</span>
+                  <span class="font-bold text-rose-300 text-xs md:text-sm">套用：擴張期土洋合買＋大戶集中</span>
                   <span class="text-[11px] bg-rose-500/20 text-rose-200 px-2 py-0.5 rounded">主升爆發</span>
                 </div>
-                <div class="text-xs text-slate-400 mt-1">擴張期產業 ＋ 標準多頭排列 ＋ 投信連買 ≥ 1天 ＋ YoY ≥ 10%</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">擴張期 ＋ 標準多頭 ＋ 🤝 土洋合買 ＋ 400張大戶 ≥ 40%</div>
               </button>
 
-              <button onclick="applyPreset('squeeze')" class="w-full text-left p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition">
+              <button onclick="applyPreset('squeezeShort')" class="w-full text-left p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/30 hover:bg-purple-500/20 transition">
                 <div class="flex justify-between items-center">
-                  <span class="font-bold text-cyan-300 text-sm">套用：四線糾結壓縮待變股</span>
-                  <span class="text-[11px] bg-cyan-500/20 text-cyan-200 px-2 py-0.5 rounded">低基期突破</span>
+                  <span class="font-bold text-purple-300 text-xs md:text-sm">套用：高券資比軋空＋法人買超</span>
+                  <span class="text-[11px] bg-purple-500/20 text-purple-200 px-2 py-0.5 rounded">軋空動能</span>
                 </div>
-                <div class="text-xs text-slate-400 mt-1">均線糾結度 ≤ 5% ＋ 季線乖離 ≤ 10% ＋ 量比 ≥ 1.2x</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">券資比 ≥ 15% ＋ 外資或投信連買 ＋ 跑贏大盤 (RS > 0)</div>
               </button>
             </div>
           </div>
 
           <button onclick="resetFilters()" class="mt-3 w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-medium transition">
-            重置所有條件（顯示全部活躍股）
+            重置所有條件（顯示全部活躍與處置股）
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 第二層：四大維度互動參數滑桿 -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- 第二層：五大維度互動參數滑桿（技術 / 價量 / 法人 / 大戶與資券 / 基本面） -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
       <!-- 1. 技術線型 -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
         <div class="flex justify-between items-center">
           <span class="text-sm font-bold text-white">1. 技術線型</span>
-          <span class="text-[11px] text-slate-400">趨勢與位階</span>
+          <span class="text-[11px] text-slate-400">趨勢與處置</span>
         </div>
         <div>
-          <label class="text-xs text-slate-400 block mb-1">均線型態篩選</label>
-          <select id="fMaPattern" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+          <label class="text-xs text-slate-400 block mb-1">均線型態</label>
+          <select id="fMaPattern" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
             <option value="ALL">全部型態</option>
             <option value="突破季線翻揚">突破季線翻揚</option>
             <option value="四線糾結待變">四線糾結待變 (≤5%)</option>
@@ -159,71 +159,117 @@
           </select>
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">季線乖離率上限</span>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">季線乖離上限</span>
             <span id="lblBias" class="font-mono text-cyan-400 font-bold">+40%</span>
           </div>
           <input type="range" id="fBiasMax" min="-10" max="40" step="2" value="40" oninput="syncLabels(); renderAll()" class="w-full accent-cyan-400" />
         </div>
+        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-amber-300">
+          <input type="checkbox" id="fPunishOnly" onchange="renderAll()" class="accent-amber-400 w-3.5 h-3.5" />
+          <span>🔒 只看處置期間個股</span>
+        </label>
       </div>
 
       <!-- 2. 價量結構 -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
         <div class="flex justify-between items-center">
           <span class="text-sm font-bold text-white">2. 價量結構</span>
           <span class="text-[11px] text-slate-400">動能與強弱</span>
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">成交量倍數下限 (量比)</span>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">量比下限</span>
             <span id="lblVol" class="font-mono text-amber-400 font-bold">0.5x</span>
           </div>
           <input type="range" id="fVolMin" min="0.5" max="3.5" step="0.1" value="0.5" oninput="syncLabels(); renderAll()" class="w-full accent-amber-400" />
         </div>
-        <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs text-slate-300">
+        <label class="flex items-center gap-1.5 pt-1 cursor-pointer text-xs text-slate-300">
           <input type="checkbox" id="fRsStrong" onchange="renderAll()" class="accent-amber-400 w-3.5 h-3.5" />
-          <span>只看跑贏大盤強勢股 (20日RS > 0)</span>
+          <span>跑贏大盤強勢股 (20日RS > 0)</span>
         </label>
       </div>
 
       <!-- 3. 法人籌碼 -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
         <div class="flex justify-between items-center">
           <span class="text-sm font-bold text-white">3. 法人籌碼</span>
-          <span class="text-[11px] text-slate-400">投信與外資</span>
+          <span class="text-[11px] text-slate-400">外資與投信</span>
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">投信連買天數下限</span>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">外資連買天數</span>
+            <span id="lblForeign" class="font-mono text-sky-400 font-bold">0 天</span>
+          </div>
+          <input type="range" id="fForeignMin" min="0" max="5" step="1" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-sky-400" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">投信連買天數</span>
             <span id="lblTrust" class="font-mono text-emerald-400 font-bold">0 天</span>
           </div>
-          <input type="range" id="fTrustMin" min="0" max="10" step="1" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-emerald-400" />
+          <input type="range" id="fTrustMin" min="0" max="5" step="1" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-emerald-400" />
         </div>
-        <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs text-slate-300">
-          <input type="checkbox" id="fTrustFresh" onchange="renderAll()" class="accent-emerald-400 w-3.5 h-3.5" />
-          <span>只看投信初買轉折 (連買 1～3 天)</span>
+        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-cyan-300">
+          <input type="checkbox" id="fDualInst" onchange="renderAll()" class="accent-cyan-400 w-3.5 h-3.5" />
+          <span>🤝 只看土洋合買</span>
         </label>
       </div>
 
-      <!-- 4. 實體基本面 -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+      <!-- 4. 大戶與資券 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
         <div class="flex justify-between items-center">
-          <span class="text-sm font-bold text-white">4. 實體基本面</span>
+          <span class="text-sm font-bold text-white">4. 大戶與資券</span>
+          <span class="text-[11px] text-slate-400">集保與散戶</span>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">400張大戶下限</span>
+            <span id="lblMajor" class="font-mono text-purple-400 font-bold">0%</span>
+          </div>
+          <input type="range" id="fMajorMin" min="0" max="80" step="5" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-purple-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-400">融資上限</span>
+              <span id="lblMarginMax" class="font-mono text-slate-200">100%</span>
+            </div>
+            <input type="range" id="fMarginMax" min="10" max="100" step="5" value="100" oninput="syncLabels(); renderAll()" class="w-full accent-slate-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-400">券資比下限</span>
+              <span id="lblShortMin" class="font-mono text-rose-400">0%</span>
+            </div>
+            <input type="range" id="fShortMin" min="0" max="40" step="5" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-rose-400" />
+          </div>
+        </div>
+        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-purple-300">
+          <input type="checkbox" id="fMajorUp" onchange="renderAll()" class="accent-purple-400 w-3.5 h-3.5" />
+          <span>只看本週大戶比例增加</span>
+        </label>
+      </div>
+
+      <!-- 5. 實體基本面 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-bold text-white">5. 實體基本面</span>
           <span class="text-[11px] text-slate-400">月營收大數據</span>
         </div>
         <div>
-          <label class="text-xs text-slate-400 block mb-1">產業實體循環位置</label>
-          <select id="fStage" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+          <label class="text-xs text-slate-400 block mb-1">產業實體循環</label>
+          <select id="fStage" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
             <option value="ALL">全部循環階段</option>
-            <option value="復甦期">🟡 復甦期產業 (轉折向上)</option>
-            <option value="擴張期">🔴 擴張期產業 (強勢爆發)</option>
-            <option value="趨緩期">🔵 趨緩期產業 (高檔放緩)</option>
-            <option value="衰退期">🟢 衰退期產業 (弱勢探底)</option>
+            <option value="復甦期">🟡 復甦期產業</option>
+            <option value="擴張期">🔴 擴張期產業</option>
+            <option value="趨緩期">🔵 趨緩期產業</option>
+            <option value="衰退期">🟢 衰退期產業</option>
           </select>
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">個股單月營收 YoY 下限</span>
+          <div class="flex justify-between text-xs mb-0.5">
+            <span class="text-slate-400">單月營收 YoY 下限</span>
             <span id="lblYoy" class="font-mono text-rose-400 font-bold">-30%</span>
           </div>
           <input type="range" id="fYoyMin" min="-30" max="50" step="5" value="-30" oninput="syncLabels(); renderAll()" class="w-full accent-rose-400" />
@@ -246,16 +292,18 @@
       </div>
 
       <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs md:text-sm whitespace-nowrap">
-          <thead class="text-xs text-slate-400 border-b border-slate-800 bg-slate-950/60">
+        <table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="text-[11px] text-slate-400 border-b border-slate-800 bg-slate-950/60">
             <tr>
               <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('code')">代號 / 名稱 ↕</th>
-              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('sector')">所屬產業 (實體循環) ↕</th>
-              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('chgPct')">現價 / 漲跌幅 ↕</th>
-              <th class="py-2.5 px-2">均線型態 (季線乖離)</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('sector')">所屬產業 (循環) ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('chgPct')">現價 / 漲跌 ↕</th>
+              <th class="py-2.5 px-2">均線型態 (乖離)</th>
               <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('volRatio')">量比 ↕</th>
-              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('rs20')">20日RS ↕</th>
-              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('trustDays')">投信連買 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('foreign5d')">外資連買/5日 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('trustDays')">投信連買/5日 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('major400Pct')">400張大戶 (週變) ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('shortRatio')">融資率 / 券資比 ↕</th>
               <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('revYoY')">單月YoY ↕</th>
               <th class="py-2.5 px-2">防守價 / 訊號</th>
               <th class="py-2.5 px-2 text-right">診斷</th>
@@ -272,18 +320,17 @@
     </div>
   </div>
 
-  <!-- 個股 35 日走勢與四維度診斷彈窗 -->
+  <!-- 個股 35 日走勢與五維度診斷彈窗 -->
   <div id="diagModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-start border-b border-slate-800 pb-3">
         <div>
-          <h3 id="mTitle" class="text-xl font-bold text-white">--</h3>
+          <h3 id="mTitle" class="text-lg md:text-xl font-bold text-white">--</h3>
           <p id="mSub" class="text-xs text-slate-400 mt-0.5">--</p>
         </div>
         <button onclick="closeModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
 
-      <!-- 35日均線走勢 SVG -->
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
         <div class="flex flex-wrap justify-between items-center text-[11px] text-slate-400 mb-2">
           <span>近 35 交易日收盤與均線走勢</span>
@@ -294,11 +341,10 @@
             <span class="text-rose-400">┄ 參考防守價</span>
           </div>
         </div>
-        <svg id="mChartSvg" viewBox="0 0 540 200" class="w-full h-auto"></svg>
+        <svg id="mChartSvg" viewBox="0 0 540 190" class="w-full h-auto"></svg>
       </div>
 
-      <!-- 四維度操作劇本 -->
-      <div id="mScript" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+      <div id="mScript" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
     </div>
   </div>
 
@@ -317,6 +363,7 @@
         const json = await res.json();
         document.getElementById('updatedAt').textContent = json.updatedAt || '未知';
         document.getElementById('revMonth').textContent = json.revMonth ? `${json.revMonth} (${json.revCount || 0}家)` : '最新月份';
+        document.getElementById('tdccDate').textContent = json.tdccDate || '最新週五';
         const bRet = json.benchRet20 || 0;
         document.getElementById('benchRet').textContent = `${bRet > 0 ? '+' : ''}${bRet}%`;
         rawStocks = json.stocks || [];
@@ -325,6 +372,11 @@
       } catch (e) {
         document.getElementById('updatedAt').textContent = '尚未產生 data.json（請先至 GitHub Actions 執行一次）';
       }
+    }
+
+    function fmtLots(n) {
+      const v = Number(n || 0);
+      return (v > 0 ? '+' : '') + v.toLocaleString() + '張';
     }
 
     function setRadarMode(mode) {
@@ -340,7 +392,7 @@
         cBtn.className = 'px-2.5 py-1 rounded-md bg-cyan-500 text-slate-950 font-semibold';
         fBtn.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white';
         document.getElementById('radarTitle').textContent = '資金動能循環四象限雷達（技術與法人籌碼）';
-        document.getElementById('radarSub').textContent = 'X軸：站上季線家數比例(%)｜Y軸：近5日法人買超集中度(%)｜氣泡大小：活躍家數';
+        document.getElementById('radarSub').textContent = 'X軸：站上季線家數比例(%)｜Y軸：近5日土洋買超集中度(%)｜氣泡大小：活躍家數';
       }
       renderAll();
     }
@@ -349,7 +401,11 @@
       const bias = document.getElementById('fBiasMax').value;
       document.getElementById('lblBias').textContent = (bias > 0 ? '+' : '') + bias + '%';
       document.getElementById('lblVol').textContent = Number(document.getElementById('fVolMin').value).toFixed(1) + 'x';
+      document.getElementById('lblForeign').textContent = document.getElementById('fForeignMin').value + ' 天';
       document.getElementById('lblTrust').textContent = document.getElementById('fTrustMin').value + ' 天';
+      document.getElementById('lblMajor').textContent = document.getElementById('fMajorMin').value + '%';
+      document.getElementById('lblMarginMax').textContent = document.getElementById('fMarginMax').value + '%';
+      document.getElementById('lblShortMin').textContent = document.getElementById('fShortMin').value + '%';
       const yoy = document.getElementById('fYoyMin').value;
       document.getElementById('lblYoy').textContent = (yoy > 0 ? '+' : '') + yoy + '%';
     }
@@ -359,16 +415,16 @@
       if (type === 'recovery') {
         document.getElementById('fStage').value = '復甦期';
         document.getElementById('fVolMin').value = 1.3;
-        document.getElementById('fRsStrong').checked = true;
+        document.getElementById('fMarginMax').value = 40;
       } else if (type === 'expansion') {
         document.getElementById('fStage').value = '擴張期';
         document.getElementById('fMaPattern').value = '標準多頭排列';
-        document.getElementById('fTrustMin').value = 1;
-        document.getElementById('fYoyMin').value = 10;
-      } else if (type === 'squeeze') {
-        document.getElementById('fMaPattern').value = '四線糾結待變';
-        document.getElementById('fBiasMax').value = 10;
-        document.getElementById('fVolMin').value = 1.2;
+        document.getElementById('fDualInst').checked = true;
+        document.getElementById('fMajorMin').value = 40;
+      } else if (type === 'squeezeShort') {
+        document.getElementById('fShortMin').value = 15;
+        document.getElementById('fRsStrong').checked = true;
+        document.getElementById('fForeignMin').value = 1;
       }
       syncLabels();
       renderAll();
@@ -380,10 +436,16 @@
       document.getElementById('activeSectorBadge').classList.add('hidden');
       document.getElementById('fMaPattern').value = 'ALL';
       document.getElementById('fBiasMax').value = 40;
+      document.getElementById('fPunishOnly').checked = false;
       document.getElementById('fVolMin').value = 0.5;
       document.getElementById('fRsStrong').checked = false;
+      document.getElementById('fForeignMin').value = 0;
       document.getElementById('fTrustMin').value = 0;
-      document.getElementById('fTrustFresh').checked = false;
+      document.getElementById('fDualInst').checked = false;
+      document.getElementById('fMajorMin').value = 0;
+      document.getElementById('fMarginMax').value = 100;
+      document.getElementById('fShortMin').value = 0;
+      document.getElementById('fMajorUp').checked = false;
       document.getElementById('fStage').value = 'ALL';
       document.getElementById('fYoyMin').value = -30;
       document.getElementById('searchInput').value = '';
@@ -426,87 +488,130 @@
       const min5 = document.getElementById('minSectorFilter').checked;
       const maPat = document.getElementById('fMaPattern').value;
       const biasMax = Number(document.getElementById('fBiasMax').value);
+      const punishOnly = document.getElementById('fPunishOnly').checked;
       const volMin = Number(document.getElementById('fVolMin').value);
       const rsStrong = document.getElementById('fRsStrong').checked;
+      const foreignMin = Number(document.getElementById('fForeignMin').value);
       const trustMin = Number(document.getElementById('fTrustMin').value);
-      const trustFresh = document.getElementById('fTrustFresh').checked;
+      const dualOnly = document.getElementById('fDualInst').checked;
+      const majorMin = Number(document.getElementById('fMajorMin').value);
+      const marginMax = Number(document.getElementById('fMarginMax').value);
+      const shortMin = Number(document.getElementById('fShortMin').value);
+      const majorUpOnly = document.getElementById('fMajorUp').checked;
       const stageVal = document.getElementById('fStage').value;
       const yoyMin = Number(document.getElementById('fYoyMin').value);
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
 
-      const liqBase = rawStocks.filter(s => !useLiq || s.avgVol20 >= 500);
+      // 流動性濾網：處置股自動豁免 500 張限制
+      const liqBase = rawStocks.filter(s => !useLiq || s.avgVol20 >= 500 || s.isPunish);
 
-      // KPI 統計（基於流動性篩選後母體）
       document.getElementById('kpiTotal').textContent = `/ ${liqBase.length} 檔`;
       document.getElementById('kpiRecov').textContent = liqBase.filter(s => s.sectorStage === '復甦期').length;
       document.getElementById('kpiExp').textContent = liqBase.filter(s => s.sectorStage === '擴張期').length;
+      document.getElementById('kpiPunish').textContent = liqBase.filter(s => s.isPunish).length;
 
-      // 多維度過濾
       let filtered = liqBase.filter(s =>
         (!selectedSector || s.sector === selectedSector) &&
         (maPat === 'ALL' || s.maPattern === maPat) &&
         (s.bias60 <= biasMax) &&
+        (!punishOnly || s.isPunish) &&
         (s.volRatio >= volMin) &&
         (!rsStrong || s.rs20 > 0) &&
-        (s.trustDays >= trustMin) &&
-        (!trustFresh || (s.trustDays >= 1 && s.trustDays <= 3)) &&
+        ((s.foreignDays || 0) >= foreignMin) &&
+        ((s.trustDays || 0) >= trustMin) &&
+        (!dualOnly || s.dualInst) &&
+        ((s.major400Pct || 0) >= majorMin) &&
+        ((s.marginUse || 0) <= marginMax) &&
+        ((s.shortRatio || 0) >= shortMin) &&
+        (!majorUpOnly || (s.major400Diff || 0) > 0) &&
         (stageVal === 'ALL' || s.sectorStage === stageVal) &&
         (s.revYoY >= yoyMin) &&
         (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q))
       );
 
       filtered.sort((a, b) => {
-        const va = a[sortKey], vb = b[sortKey];
+        const va = a[sortKey] ?? 0, vb = b[sortKey] ?? 0;
         if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
         return sortAsc ? va - vb : vb - va;
       });
 
       document.getElementById('kpiMatched').textContent = filtered.length;
-      const avgVr = filtered.length ? (filtered.reduce((acc, s) => acc + s.volRatio, 0) / filtered.length).toFixed(2) : '0.00';
-      document.getElementById('kpiVolRatio').textContent = avgVr;
+      document.getElementById('kpiDualInst').textContent = filtered.filter(s => s.dualInst).length;
 
-      // 今日預警看板
       const alerts = filtered.filter(s => s.signal !== '觀察中');
       document.getElementById('alertCount').textContent = alerts.length;
       document.getElementById('alertGrid').innerHTML = alerts.length
         ? alerts.map(s => `<div onclick="openModal('${s.code}')" class="cursor-pointer bg-slate-950 border border-slate-800 hover:border-amber-500/50 p-2.5 rounded-lg transition">
-            <div class="font-bold text-white">${s.signal}</div>
+            <div class="flex justify-between items-center gap-1">
+              <span class="font-bold text-white">${s.signal}</span>
+              <div class="flex gap-1">
+                ${s.isPunish ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded">🔒 處置</span>' : ''}
+                ${s.dualInst ? '<span class="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.5 rounded">🤝 土洋</span>' : ''}
+              </div>
+            </div>
             <div class="mt-1 text-slate-200 font-medium">${s.code} ${s.name} <span class="text-slate-500">(${s.sector})</span></div>
-            <div class="text-slate-400 mt-0.5 font-mono">現價 ${s.price} | 防守 ${s.defensePrice} | RS ${s.rs20 > 0 ? '+' : ''}${s.rs20}%</div>
+            <div class="text-slate-400 mt-0.5 font-mono">現價 ${s.price} | 大戶 ${s.major400Pct || 0}% | 券資比 ${s.shortRatio || 0}%</div>
           </div>`).join('')
         : '<div class="text-slate-500 col-span-full py-2">目前篩選條件下無個股觸發買賣點訊號。</div>';
 
-      // 渲染表格（預設前 80 筆確保極速流暢）
       const visibleRows = showAllRows ? filtered : filtered.slice(0, 80);
       document.getElementById('loadMoreWrap').classList.toggle('hidden', showAllRows || filtered.length <= 80);
 
-      document.getElementById('stockTable').innerHTML = visibleRows.map(s => `
+      document.getElementById('stockTable').innerHTML = visibleRows.map(s => {
+        const fDays = s.foreignDays || 0, f5d = s.foreign5d || 0;
+        const tDays = s.trustDays || 0, t5d = s.trust5d || 0;
+        const m400 = s.major400Pct || 0, mDiff = s.major400Diff || 0;
+        const mUse = s.marginUse || 0, sRat = s.shortRatio || 0;
+        return `
         <tr class="hover:bg-slate-800/40 cursor-pointer" onclick="openModal('${s.code}')">
-          <td class="py-2.5 px-2 font-bold text-white">${s.code} ${s.name}</td>
           <td class="py-2.5 px-2">
-            <span class="text-slate-300 text-xs">${s.sector}</span>
-            <span class="ml-1 text-[11px] px-1.5 py-0.5 rounded border ${stageColor(s.sectorStage)}">${s.sectorStage}</span>
+            <div class="font-bold text-white flex items-center gap-1">
+              <span>${s.code} ${s.name}</span>
+              ${s.isPunish ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.2 rounded" title="${s.punishInfo}">🔒處置</span>` : ''}
+            </div>
+          </td>
+          <td class="py-2.5 px-2">
+            <span class="text-slate-300">${s.sector}</span>
+            <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded border ${stageColor(s.sectorStage)}">${s.sectorStage}</span>
           </td>
           <td class="py-2.5 px-2 font-mono">
             <span class="text-white font-semibold">${s.price}</span>
-            <span class="ml-1 text-xs ${s.chgPct >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.chgPct > 0 ? '+' : ''}${s.chgPct}%</span>
+            <span class="ml-1 ${s.chgPct >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.chgPct > 0 ? '+' : ''}${s.chgPct}%</span>
           </td>
           <td class="py-2.5 px-2">
-            <div class="text-slate-200 text-xs">${s.maPattern}</div>
-            <div class="text-[11px] text-slate-500 font-mono">季線乖離 ${s.bias60 > 0 ? '+' : ''}${s.bias60}%</div>
+            <div class="text-slate-200">${s.maPattern}</div>
+            <div class="text-[11px] text-slate-500 font-mono">季乖離 ${s.bias60 > 0 ? '+' : ''}${s.bias60}%</div>
           </td>
           <td class="py-2.5 px-2 font-mono font-bold ${s.volRatio >= 1.5 ? 'text-amber-400' : 'text-slate-300'}">${s.volRatio.toFixed(1)}x</td>
-          <td class="py-2.5 px-2 font-mono ${s.rs20 >= 0 ? 'text-rose-400' : 'text-slate-400'}">${s.rs20 > 0 ? '+' : ''}${s.rs20}%</td>
-          <td class="py-2.5 px-2 font-mono ${s.trustDays > 0 ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${s.trustDays} 天</td>
+          <td class="py-2.5 px-2 font-mono">
+            <div class="${fDays > 0 ? 'text-sky-400 font-bold' : 'text-slate-400'}">${fDays} 天</div>
+            <div class="text-[11px] ${f5d > 0 ? 'text-rose-400' : (f5d < 0 ? 'text-emerald-400' : 'text-slate-500')}">${fmtLots(f5d)}</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono">
+            <div class="${tDays > 0 ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${tDays} 天</div>
+            <div class="text-[11px] ${t5d > 0 ? 'text-rose-400' : (t5d < 0 ? 'text-emerald-400' : 'text-slate-500')}">${fmtLots(t5d)}</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono">
+            <div class="text-purple-300 font-semibold">${m400.toFixed(1)}%</div>
+            <div class="text-[11px] ${mDiff > 0 ? 'text-rose-400' : (mDiff < 0 ? 'text-emerald-400' : 'text-slate-500')}">${mDiff > 0 ? '+' : ''}${mDiff.toFixed(2)}%</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono">
+            <div class="text-slate-300">融 ${mUse.toFixed(1)}%</div>
+            <div class="text-[11px] ${sRat >= 15 ? 'text-rose-400 font-bold' : 'text-slate-400'}">券 ${sRat.toFixed(1)}%</div>
+          </td>
           <td class="py-2.5 px-2 font-mono ${s.revYoY >= 10 ? 'text-rose-400 font-bold' : (s.revYoY >= 0 ? 'text-amber-300' : 'text-emerald-400')}">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</td>
           <td class="py-2.5 px-2">
-            <div class="text-xs font-medium">${s.signal}</div>
+            <div class="flex items-center gap-1">
+              <span class="font-medium">${s.signal}</span>
+              ${s.dualInst ? '<span class="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-1 rounded">🤝</span>' : ''}
+            </div>
             <div class="text-[11px] text-rose-400 font-mono">防守 ${s.defensePrice}</div>
           </td>
           <td class="py-2.5 px-2 text-right">
-            <button class="px-2.5 py-1 rounded bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs text-cyan-300 font-medium transition">診斷</button>
+            <button class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs text-cyan-300 font-medium transition">診斷</button>
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
 
       renderRadar(liqBase, min5);
     }
@@ -518,7 +623,7 @@
       let bubbles = [];
 
       if (radarMode === 'fundamental') {
-        xMin = -30; xMax = 50; midValX = 10; // +10% 強勢擴張基準線
+        xMin = -30; xMax = 50; midValX = 10;
         yMin = -25; yMax = 25; midValY = 0;
         xTicks = [-30, -10, 10, 30, 50];
         yTicks = [-25, -12, 0, 12, 25];
@@ -568,7 +673,7 @@
             return {
               sec, count: d.count, cx, cy, r, color, stage,
               line1: `站上季線比例：${xPct.toFixed(1)}%`,
-              line2: `5日法人集中度：${yVal > 0 ? '+' : ''}${yVal.toFixed(1)}%`,
+              line2: `5日土洋集中度：${yVal > 0 ? '+' : ''}${yVal.toFixed(1)}%`,
               line3: `活躍股家數：${d.count} 檔`
             };
           });
@@ -678,10 +783,11 @@
     function openModal(code) {
       const s = rawStocks.find(x => x.code === code);
       if (!s) return;
-      document.getElementById('mTitle').innerHTML = `${s.code} ${s.name} <span class="text-sm font-normal text-slate-400 ml-2">${s.sector} (${s.sectorStage})</span>`;
+      const punishBadge = s.isPunish ? `<span class="ml-2 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">🔒 處置中：${s.punishInfo}</span>` : '';
+      const dualBadge = s.dualInst ? `<span class="ml-2 text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full">🤝 土洋合買</span>` : '';
+      document.getElementById('mTitle').innerHTML = `${s.code} ${s.name} <span class="text-sm font-normal text-slate-400 ml-1">${s.sector} (${s.sectorStage})</span>${punishBadge}${dualBadge}`;
       document.getElementById('mSub').textContent = `現價 ${s.price} (${s.chgPct > 0 ? '+' : ''}${s.chgPct}%) ｜ 訊號：${s.signal} ｜ 參考防守價：${s.defensePrice}`;
 
-      // 畫 35 日均線圖
       const hist = s.hist35 || [];
       const svg = document.getElementById('mChartSvg');
       if (hist.length > 1) {
@@ -689,7 +795,7 @@
         const minV = Math.min(...allVals) * 0.985;
         const maxV = Math.max(...allVals) * 1.015;
         const spanV = maxV - minV || 1;
-        const L = 44, R = 525, T = 14, B = 176;
+        const L = 44, R = 525, T = 14, B = 166;
         const W = R - L, H = B - T;
         const toX = i => L + (i / (hist.length - 1)) * W;
         const toY = v => B - ((v - minV) / spanV) * H;
@@ -710,25 +816,26 @@
           <path d="${pathClose}" fill="none" stroke="#22d3ee" stroke-width="2.2"/>
         `;
       } else {
-        svg.innerHTML = `<text x="270" y="100" text-anchor="middle" fill="#64748b" font-size="12">暫無歷史走勢資料</text>`;
+        svg.innerHTML = `<text x="270" y="95" text-anchor="middle" fill="#64748b" font-size="12">暫無歷史走勢資料</text>`;
       }
 
+      const mDiff = s.major400Diff || 0;
       document.getElementById('mScript').innerHTML = `
         <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
           <div class="font-bold text-amber-300 mb-1">1. 實體基本面 (${s.sectorStage})</div>
-          <div class="text-slate-300">最新單月營收 YoY <span class="font-mono text-white">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</span>，月增 MoM <span class="font-mono text-white">${s.revMom > 0 ? '+' : ''}${s.revMom}%</span>${s.dualGrowth ? '（達成營收雙增）' : ''}。</div>
+          <div class="text-slate-300">最新單月營收 YoY <span class="font-mono text-white">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</span>，月增 MoM <span class="font-mono text-white">${s.revMom > 0 ? '+' : ''}${s.revMom}%</span>${s.dualGrowth ? '（營收雙增）' : ''}。</div>
         </div>
         <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
-          <div class="font-bold text-cyan-300 mb-1">2. 技術線型與糾結度</div>
-          <div class="text-slate-300">目前型態為「<span class="text-white font-semibold">${s.maPattern}</span>」，四線糾結度 <span class="font-mono text-white">${s.maSqueeze}%</span>，季線乖離 <span class="font-mono text-white">${s.bias60 > 0 ? '+' : ''}${s.bias60}%</span>。</div>
+          <div class="font-bold text-cyan-300 mb-1">2. 技術線型與交易狀態</div>
+          <div class="text-slate-300">型態「<span class="text-white font-semibold">${s.maPattern}</span>」，四線糾結 <span class="font-mono text-white">${s.maSqueeze}%</span>，量比 <span class="font-mono text-white">${s.volRatio}x</span>（RS ${s.rs20 > 0 ? '+' : ''}${s.rs20}%）。</div>
         </div>
         <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
-          <div class="font-bold text-rose-300 mb-1">3. 價量與相對大盤強度</div>
-          <div class="text-slate-300">今日量比 <span class="font-mono text-white">${s.volRatio}x</span>（20日均量 ${s.avgVol20} 張），近 20 日相對大盤 RS 為 <span class="font-mono text-white">${s.rs20 > 0 ? '+' : ''}${s.rs20}%</span>。</div>
+          <div class="font-bold text-emerald-300 mb-1">3. 外資與投信動向</div>
+          <div class="text-slate-300">外資連買 <span class="font-mono text-sky-400 font-bold">${s.foreignDays || 0}</span> 天（近5日 <span class="font-mono text-white">${fmtLots(s.foreign5d)}</span>），投信連買 <span class="font-mono text-emerald-400 font-bold">${s.trustDays || 0}</span> 天（近5日 <span class="font-mono text-white">${fmtLots(s.trust5d)}</span>）。</div>
         </div>
         <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
-          <div class="font-bold text-emerald-300 mb-1">4. 法人籌碼與防守策略</div>
-          <div class="text-slate-300">投信連買 <span class="font-mono text-white">${s.trustDays}</span> 天，近 5 日法人佔比 <span class="font-mono text-white">${s.instRatio}%</span>。操作請以 <span class="font-mono text-rose-400 font-bold">${s.defensePrice}</span> 為停損防守參考。</div>
+          <div class="font-bold text-purple-300 mb-1">4. 集保大戶與融資融券</div>
+          <div class="text-slate-300">400張大戶 <span class="font-mono text-purple-300 font-bold">${s.major400Pct || 0}%</span>（千張大戶 ${s.major1000Pct || 0}%，週變 ${mDiff > 0 ? '+' : ''}${mDiff}%）；融資使用率 <span class="font-mono text-white">${s.marginUse || 0}%</span>（單日 ${fmtLots(s.marginChg)}），券資比 <span class="font-mono text-rose-400 font-bold">${s.shortRatio || 0}%</span>。</div>
         </div>
       `;
       document.getElementById('diagModal').classList.remove('hidden');
