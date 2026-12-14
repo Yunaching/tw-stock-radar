@@ -17,51 +17,74 @@
         </h1>
         <p class="text-slate-400 text-sm mt-1">自動連動盤後資料 | 最後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span></p>
       </div>
-      <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
-        <input type="checkbox" id="liqFilter" checked class="accent-cyan-400 w-4 h-4" onchange="renderAll()" />
-        <span>💧 流動性濾網 (20日均量 ≥ 500張)</span>
-      </label>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
+          <input type="checkbox" id="minSectorFilter" checked class="accent-amber-400 w-4 h-4" onchange="renderAll()" />
+          <span>僅顯示 ≥ 3 檔的產業</span>
+        </label>
+        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
+          <input type="checkbox" id="liqFilter" checked class="accent-cyan-400 w-4 h-4" onchange="renderAll()" />
+          <span>💧 流動性濾網 (20日均量 ≥ 500張)</span>
+        </label>
+      </div>
     </div>
 
     <!-- 今日預警看板 -->
     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-amber-400 mb-3">🚨 今日觸發買賣點預警</h2>
-      <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm"></div>
+      <h2 class="text-sm font-semibold text-amber-400 mb-3">🚨 今日觸發買賣點預警 (<span id="alertCount">0</span>)</h2>
+      <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm max-h-56 overflow-y-auto pr-1"></div>
     </div>
 
     <!-- 主內容區：四象限雷達 + 個股清單 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-        <h2 class="text-base font-bold mb-1">產業循環四象限雷達</h2>
-        <p class="text-xs text-slate-400 mb-3">X軸：站上季線比例(%) | Y軸：近5日法人集中度(%)</p>
-        <svg id="radarSvg" viewBox="0 0 460 360" class="w-full h-auto bg-slate-950 rounded-lg border border-slate-800"></svg>
+      <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <h2 class="text-base font-bold">產業循環四象限雷達</h2>
+            <p class="text-xs text-slate-400">滑鼠移上氣泡看數據｜點擊氣泡篩選右側個股</p>
+          </div>
+          <button id="clearSectorBtn" onclick="selectSector(null)" class="hidden text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-md hover:bg-rose-500/30">
+            ✕ 清除產業篩選
+          </button>
+        </div>
+        <div class="relative">
+          <svg id="radarSvg" viewBox="0 0 560 440" class="w-full h-auto bg-slate-950 rounded-lg border border-slate-800 select-none"></svg>
+          <!-- 浮動提示框 -->
+          <div id="tooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 border border-slate-600 rounded-lg p-3 text-xs shadow-xl backdrop-blur-sm min-w-[170px]"></div>
+        </div>
       </div>
 
-      <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-xl p-4 overflow-x-auto">
-        <div class="flex justify-between items-center mb-3">
-          <h2 class="text-base font-bold">個股篩選清單 (<span id="countSpan">0</span>)</h2>
+      <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <h2 class="text-base font-bold">
+            個股篩選清單 (<span id="countSpan">0</span>)
+            <span id="activeSectorBadge" class="hidden ml-2 text-xs bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full"></span>
+          </h2>
           <input id="searchInput" type="text" placeholder="搜尋代號/名稱/產業..." oninput="renderAll()"
             class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
         </div>
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="text-xs text-slate-400 border-b border-slate-800">
-            <tr>
-              <th class="py-2">代號/名稱</th>
-              <th class="py-2">產業</th>
-              <th class="py-2">現價 / 防守價</th>
-              <th class="py-2">投信連買</th>
-              <th class="py-2">營收YoY</th>
-              <th class="py-2">買賣點訊號</th>
-            </tr>
-          </thead>
-          <tbody id="stockTable" class="divide-y divide-slate-800/60"></tbody>
-        </table>
+        <div class="overflow-x-auto max-h-[430px] overflow-y-auto">
+          <table class="w-full text-left text-sm whitespace-nowrap">
+            <thead class="text-xs text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+              <tr>
+                <th class="py-2 pr-2">代號/名稱</th>
+                <th class="py-2 pr-2">產業</th>
+                <th class="py-2 pr-2">現價 / 防守價</th>
+                <th class="py-2 pr-2">投信連買</th>
+                <th class="py-2">買賣點訊號</th>
+              </tr>
+            </thead>
+            <tbody id="stockTable" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     let rawData = [];
+    let selectedSector = null;
+
     async function init() {
       try {
         const res = await fetch('./data.json?t=' + Date.now());
@@ -74,14 +97,35 @@
       }
     }
 
+    function selectSector(sec) {
+      selectedSector = (selectedSector === sec) ? null : sec;
+      const btn = document.getElementById('clearSectorBtn');
+      const badge = document.getElementById('activeSectorBadge');
+      if (selectedSector) {
+        btn.classList.remove('hidden');
+        badge.textContent = selectedSector;
+        badge.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+        badge.classList.add('hidden');
+      }
+      renderAll();
+    }
+
     function renderAll() {
       const useLiq = document.getElementById('liqFilter').checked;
+      const min3 = document.getElementById('minSectorFilter').checked;
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const filtered = rawData.filter(s => (!useLiq || s.avgVol20 >= 500) &&
-        (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q)));
 
-      // 1. 預警看板
-      const alerts = filtered.filter(s => s.signal !== '觀察中');
+      const baseFiltered = rawData.filter(s => !useLiq || s.avgVol20 >= 500);
+      const tableFiltered = baseFiltered.filter(s =>
+        (!selectedSector || s.sector === selectedSector) &&
+        (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q))
+      );
+
+      // 1. 今日預警看板
+      const alerts = tableFiltered.filter(s => s.signal !== '觀察中');
+      document.getElementById('alertCount').textContent = alerts.length;
       document.getElementById('alertGrid').innerHTML = alerts.length
         ? alerts.map(s => `<div class="bg-slate-950 border border-slate-800 p-3 rounded-lg">
             <div class="font-bold text-white">${s.signal}</div>
@@ -91,48 +135,154 @@
         : '<div class="text-slate-500 col-span-full">目前無個股觸發買賣點訊號。</div>';
 
       // 2. 個股清單
-      document.getElementById('countSpan').textContent = filtered.length;
-      document.getElementById('stockTable').innerHTML = filtered.map(s => `
+      document.getElementById('countSpan').textContent = tableFiltered.length;
+      document.getElementById('stockTable').innerHTML = tableFiltered.map(s => `
         <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 font-medium text-white">${s.code} ${s.name}</td>
-          <td class="py-2.5 text-slate-300">${s.sector}</td>
-          <td class="py-2.5 font-mono">${s.price} <span class="text-xs text-rose-400">/ ${s.defensePrice}</span></td>
-          <td class="py-2.5">${s.trustDays} 天</td>
-          <td class="py-2.5 ${s.revYoY >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</td>
+          <td class="py-2.5 pr-2 font-medium text-white">${s.code} ${s.name}</td>
+          <td class="py-2.5 pr-2 text-slate-400 text-xs">${s.sector}</td>
+          <td class="py-2.5 pr-2 font-mono">${s.price} <span class="text-xs text-rose-400">/ ${s.defensePrice}</span></td>
+          <td class="py-2.5 pr-2">${s.trustDays} 天</td>
           <td class="py-2.5 font-medium">${s.signal}</td>
         </tr>`).join('');
 
       // 3. 四象限 SVG 雷達圖
+      renderRadar(baseFiltered, min3);
+    }
+
+    function renderRadar(stocks, min3) {
       const sectors = {};
-      filtered.forEach(s => {
+      stocks.forEach(s => {
         if (!sectors[s.sector]) sectors[s.sector] = { total: 0, above: 0, instSum: 0 };
         sectors[s.sector].total++;
         if (s.above60) sectors[s.sector].above++;
         sectors[s.sector].instSum += s.instRatio;
       });
-      const svg = document.getElementById('radarSvg');
+
+      // 座標設定：留足邊距，避免氣泡被裁切
+      const L = 52, R = 530, T = 26, B = 395;
+      const W = R - L, H = B - T;
+      const midX = L + W * 0.5;          // X = 50%
+      const midY = B - ((5 - (-20)) / 50) * H; // Y = +5% (範圍 -20% ~ +30%)
+
       let html = `
-        <rect x="40" y="20" width="200" height="150" fill="#f59e0b" fill-opacity="0.08"/>
-        <rect x="240" y="20" width="200" height="150" fill="#f43f5e" fill-opacity="0.10"/>
-        <rect x="40" y="170" width="200" height="150" fill="#10b981" fill-opacity="0.08"/>
-        <rect x="240" y="170" width="200" height="150" fill="#38bdf8" fill-opacity="0.08"/>
-        <line x1="240" y1="20" x2="240" y2="320" stroke="#475569" stroke-dasharray="4"/>
-        <line x1="40" y1="170" x2="440" y2="170" stroke="#475569" stroke-dasharray="4"/>
-        <text x="50" y="38" fill="#fbbf24" font-size="11" font-weight="bold">復甦期</text>
-        <text x="395" y="38" fill="#fb7185" font-size="11" font-weight="bold">擴張期</text>
-        <text x="50" y="310" fill="#34d399" font-size="11" font-weight="bold">衰退/築底</text>
-        <text x="385" y="310" fill="#38bdf8" font-size="11" font-weight="bold">趨緩/過熱</text>`;
-      Object.entries(sectors).forEach(([sec, d]) => {
-        const xPct = (d.above / d.total) * 100;
-        const yVal = Math.max(-20, Math.min(30, d.instSum / d.total));
-        const cx = 40 + (xPct / 100) * 400;
-        const cy = 170 - ((yVal - 5) / 25) * 150;
-        const color = xPct >= 50 ? (yVal >= 5 ? '#f43f5e' : '#38bdf8') : (yVal >= 5 ? '#f59e0b' : '#10b981');
-        html += `<circle cx="${cx}" cy="${cy}" r="${10 + d.total * 2}" fill="${color}" fill-opacity="0.8" stroke="#fff" stroke-width="1"/>
-                 <text x="${cx}" y="${cy - 16}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="bold">${sec}</text>`;
+        <!-- 四象限背景 -->
+        <rect x="${L}" y="${T}" width="${midX - L}" height="${midY - T}" fill="#f59e0b" fill-opacity="0.07"/>
+        <rect x="${midX}" y="${T}" width="${R - midX}" height="${midY - T}" fill="#f43f5e" fill-opacity="0.09"/>
+        <rect x="${L}" y="${midY}" width="${midX - L}" height="${B - midY}" fill="#10b981" fill-opacity="0.07"/>
+        <rect x="${midX}" y="${midY}" width="${R - midX}" height="${B - midY}" fill="#38bdf8" fill-opacity="0.07"/>
+
+        <!-- 格線與刻度 -->
+        ${[0, 25, 50, 75, 100].map(v => {
+          const x = L + (v / 100) * W;
+          return `<line x1="${x}" y1="${T}" x2="${x}" y2="${B}" stroke="#1e293b" stroke-width="1"/>
+                  <text x="${x}" y="${B + 18}" text-anchor="middle" fill="#64748b" font-size="10">${v}%</text>`;
+        }).join('')}
+        ${[-20, -10, 0, 5, 15, 30].map(v => {
+          const y = B - ((v + 20) / 50) * H;
+          return `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#1e293b" stroke-width="1"/>
+                  <text x="${L - 8}" y="${y + 3}" text-anchor="end" fill="#64748b" font-size="10">${v > 0 ? '+' : ''}${v}%</text>`;
+        }).join('')}
+
+        <!-- 十字基準線 -->
+        <line x1="${midX}" y1="${T}" x2="${midX}" y2="${B}" stroke="#475569" stroke-dasharray="4"/>
+        <line x1="${L}" y1="${midY}" x2="${R}" y2="${midY}" stroke="#475569" stroke-dasharray="4"/>
+
+        <!-- 象限角落標題 -->
+        <text x="${L + 10}" y="${T + 18}" fill="#fbbf24" font-size="12" font-weight="bold">復甦期 (谷底翻揚)</text>
+        <text x="${R - 10}" y="${T + 18}" text-anchor="end" fill="#fb7185" font-size="12" font-weight="bold">擴張期 (主升段)</text>
+        <text x="${L + 10}" y="${B - 10}" fill="#34d399" font-size="12" font-weight="bold">衰退 / 築底期</text>
+        <text x="${R - 10}" y="${B - 10}" text-anchor="end" fill="#38bdf8" font-size="12" font-weight="bold">趨緩 / 過熱期</text>
+
+        <!-- 軸標題 -->
+        <text x="${(L + R) / 2}" y="${B + 36}" text-anchor="middle" fill="#94a3b8" font-size="11">產業站上季線家數比例 (%)</text>
+      `;
+
+      // 整理氣泡資料，依家數由大到小排序（大圓畫底層、小圓畫上層）
+      const bubbles = Object.entries(sectors)
+        .filter(([_, d]) => !min3 || d.total >= 3)
+        .map(([sec, d]) => {
+          const xPct = (d.above / d.total) * 100;
+          const rawY = d.instSum / d.total;
+          const yVal = Math.max(-20, Math.min(30, rawY));
+          const cx = L + (xPct / 100) * W;
+          const cy = B - ((yVal + 20) / 50) * H;
+          const r = Math.min(22, Math.max(7, 5 + Math.sqrt(d.total) * 2.1));
+          const stage = xPct >= 50 ? (yVal >= 5 ? '擴張期' : '趨緩/過熱期') : (yVal >= 5 ? '復甦期' : '衰退/築底期');
+          const color = xPct >= 50 ? (yVal >= 5 ? '#f43f5e' : '#38bdf8') : (yVal >= 5 ? '#f59e0b' : '#10b981');
+          return { sec, total: d.total, xPct: xPct.toFixed(1), yVal: rawY.toFixed(1), cx, cy, r, stage, color };
+        })
+        .sort((a, b) => b.total - a.total);
+
+      // 畫氣泡
+      bubbles.forEach(b => {
+        const isSel = selectedSector === b.sec;
+        const opacity = selectedSector && !isSel ? 0.25 : 0.82;
+        html += `
+          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}"
+            fill="${b.color}" fill-opacity="${opacity}"
+            stroke="${isSel ? '#ffffff' : 'rgba(255,255,255,0.65)'}" stroke-width="${isSel ? 2.5 : 1}"
+            class="cursor-pointer transition-opacity"
+            onclick="selectSector('${b.sec}')"
+            onmousemove="showTip(event, '${b.sec}', ${b.total}, '${b.xPct}', '${b.yVal}', '${b.stage}', '${b.color}')"
+            onmouseleave="hideTip()" />`;
       });
-      svg.innerHTML = html;
+
+      // 智慧標籤防重疊（優先顯示較大族群，重疊的自動隱藏、滑鼠移上即顯示）
+      const placedBoxes = [
+        { x1: L, y1: T, x2: L + 130, y2: T + 26 },
+        { x1: R - 130, y1: T, x2: R, y2: T + 26 },
+        { x1: L, y1: B - 26, x2: L + 120, y2: B },
+        { x1: R - 120, y1: B - 26, x2: R, y2: B }
+      ];
+
+      bubbles.forEach(b => {
+        const labelW = b.sec.length * 10 + 6;
+        const labelH = 14;
+        const candidates = [
+          { x: b.cx, y: b.cy - b.r - 5 },
+          { x: b.cx, y: b.cy + b.r + 13 },
+          { x: b.cx + b.r + labelW / 2 + 4, y: b.cy + 4 },
+          { x: b.cx - b.r - labelW / 2 - 4, y: b.cy + 4 }
+        ];
+
+        for (const pos of candidates) {
+          const box = { x1: pos.x - labelW / 2, y1: pos.y - labelH, x2: pos.x + labelW / 2, y2: pos.y + 2 };
+          if (box.x1 < L || box.x2 > R || box.y1 < T || box.y2 > B) continue;
+          const hit = placedBoxes.some(p => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2));
+          if (!hit || selectedSector === b.sec) {
+            placedBoxes.push(box);
+            const txtOp = selectedSector && selectedSector !== b.sec ? 0.25 : 0.95;
+            html += `<text x="${pos.x}" y="${pos.y}" text-anchor="middle" fill="#f1f5f9" fill-opacity="${txtOp}"
+              font-size="10.5" font-weight="600" style="pointer-events:none; text-shadow: 0 1px 3px #020617;">${b.sec}</text>`;
+            break;
+          }
+        }
+      });
+
+      document.getElementById('radarSvg').innerHTML = html;
     }
+
+    function showTip(e, sec, total, xPct, yVal, stage, color) {
+      const tip = document.getElementById('tooltip');
+      const rect = e.target.closest('div').getBoundingClientRect();
+      tip.innerHTML = `
+        <div class="font-bold text-sm mb-1" style="color:${color}">${sec} <span class="text-slate-400 font-normal text-xs">(${total} 檔)</span></div>
+        <div class="text-slate-300">目前階段：<span class="font-semibold text-white">${stage}</span></div>
+        <div class="text-slate-300">站上季線：<span class="font-mono text-white">${xPct}%</span></div>
+        <div class="text-slate-300">法人集中：<span class="font-mono text-white">${yVal > 0 ? '+' : ''}${yVal}%</span></div>
+        <div class="text-[11px] text-cyan-400 mt-1.5">點擊氣泡可篩選右側個股</div>
+      `;
+      tip.classList.remove('hidden');
+      const left = Math.min(rect.width - 185, Math.max(8, e.clientX - rect.left + 12));
+      const top = Math.min(rect.height - 115, Math.max(8, e.clientY - rect.top - 10));
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }
+
+    function hideTip() {
+      document.getElementById('tooltip').classList.add('hidden');
+    }
+
     init();
   </script>
 </body>
