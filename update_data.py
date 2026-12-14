@@ -1,11 +1,63 @@
-import json, time, requests, urllib3
+import json, time, ssl, requests, urllib3
 import pandas as pd
 import yfinance as yf
 from datetime import datetime, timedelta
+from html.parser import HTMLParser
+from requests.adapters import HTTPAdapter
+from urllib3.util.ssl_ import create_urllib3_context
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-# 備用產業代碼對照表（當櫃買中心回傳數字代碼時使用）
+class TLSAdapter(HTTPAdapter):
+    """解決台灣證交所/櫃買中心伺服器對 OpenSSL 3.0 連線限制的問題"""
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = create_urllib3_context()
+        ctx.set_ciphers("DEFAULT@SECLEVEL=1")
+        ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        kwargs["ssl_context"] = ctx
+        return super().init_poolmanager(*args, **kwargs)
+
+def get_session():
+    s = requests.Session()
+    s.mount("https://", TLSAdapter())
+    s.headers.update({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/html, */*"
+    })
+    return s
+
+SESSION = get_session()
+
+class SimpleTableParser(HTMLParser):
+    """免外部套件的 HTML 表格解析器，用於備援抓取 MOPS 月營收總表"""
+    def __init__(self):
+        super().__init__()
+        self.in_td = False
+        self.rows = []
+        self.curr_row = []
+        self.curr_cell = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("td", "th"):
+            self.in_td = True
+            self.curr_cell = []
+        elif tag == "tr":
+            self.curr_row = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th"):
+            self.in_td = False
+            self.curr_row.append("".join(self.curr_cell).strip())
+        elif tag == "tr":
+            if self.curr_row:
+                self.rows.append(self.curr_row)
+
+    def handle_data(self, data):
+        if self.in_td:
+            self.curr_cell.append(data)
+
 SECTOR_CODE_MAP = {
     "01": "水泥工業", "02": "食品工業", "03": "塑膠工業", "04": "紡織纖維",
     "05": "電機機械", "06": "電器電纜", "08": "玻璃陶瓷", "09": "造紙工業",
@@ -20,11 +72,11 @@ SECTOR_CODE_MAP = {
 
 def fetch_open_json(url):
     try:
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=25, verify=False)
+        r = SESSION.get(url, timeout=25, verify=False)
         data = r.json()
         return data if isinstance(data, list) else []
     except Exception as e:
-        print(f"抓取失敗 {url}: {e}")
+        print(f"OpenAPI 抓取失敗 ({url}): {e}")
         return []
 
 def find_col(row, keywords):
@@ -45,10 +97,9 @@ def to_float(val):
         return 0.0
 
 def get_all_tw_stocks():
-    """取得全台股上市櫃清單與統一中文產業分類"""
     url = "https://api.finmindtrade.com/api/v4/data"
     try:
-        r = requests.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=20).json()
+        r = SESSION.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=20).json()
         df = pd.DataFrame(r.get("data", []))
         if not df.empty:
             df = df[df["stock_id"].str.match(r"^[1-9]\d{3}$")]
@@ -60,17 +111,70 @@ def get_all_tw_stocks():
         print(f"FinMind 清單讀取異常: {e}")
     return pd.DataFrame()
 
+def fetch_mops_fallback(stock_sector_map):
+    """當 OpenAPI 被擋時，直接抓取公開資訊觀測站 (MOPS) 靜態月營收總表"""
+    now = datetime.utcnow() + timedelta(hours=8)
+    # 每月 10 號前公布上月營收，11 號後取上月，10 號前取前兩個月
+    months_back = 1 if now.day >= 11 else 2
+    candidates = []
+    for offset in [months_back, months_back + 1]:
+        y = now.year
+        m = now.month - offset
+        while m <= 0:
+            m += 12
+            y -= 1
+        candidates.append((y - 1911, m))
+
+    for roc_y, m in candidates:
+        records = []
+        urls = [
+            f"https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_{roc_y}_{m}_0.html",
+            f"https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_{roc_y}_{m}_1.html",
+            f"https://mopsov.twse.com.tw/nas/t21/otc/t21sc03_{roc_y}_{m}_0.html",
+            f"https://mopsov.twse.com.tw/nas/t21/otc/t21sc03_{roc_y}_{m}_1.html",
+        ]
+        for u in urls:
+            try:
+                r = SESSION.get(u, timeout=20, verify=False)
+                if r.status_code != 200:
+                    continue
+                html_text = r.content.decode("big5", errors="ignore")
+                parser = SimpleTableParser()
+                parser.feed(html_text)
+                for row in parser.rows:
+                    if len(row) >= 10:
+                        code = row[0].strip()
+                        if len(code) == 4 and code.isdigit() and not code.startswith("0"):
+                            sec = stock_sector_map.get(code, "")
+                            if not sec or sec in ["其他", "其他業"]:
+                                continue
+                            records.append({
+                                "code": code,
+                                "sector": sec,
+                                "curr": to_float(row[2]),
+                                "prev_mo": to_float(row[3]),
+                                "last_yr": to_float(row[4]),
+                                "mom": to_float(row[5]),
+                                "yoy": to_float(row[6]),
+                                "ytd_curr": to_float(row[7]),
+                                "ytd_last_yr": to_float(row[8]),
+                            })
+            except Exception as e:
+                print(f"MOPS 靜態表讀取失敗 ({u}): {e}")
+        if len(records) >= 300:
+            print(f"成功透過 MOPS 備援取得 {roc_y}/{m:02d} 月營收共 {len(records)} 筆！")
+            return f"{roc_y}/{m:02d}", records
+    return "", []
+
 def fetch_monthly_revenue_bigdata(stock_sector_map):
-    """抓取證交所與櫃買中心全市場最新月營收，計算實體產業循環四象限"""
     twse_rev = fetch_open_json("https://openapi.twse.com.tw/v1/opendata/t187ap05_L")
     tpex_rev = fetch_open_json("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")
-    all_rows = twse_rev + tpex_rev
+    print(f"OpenAPI 取得筆數 -> 上市: {len(twse_rev)}, 上櫃: {len(tpex_rev)}")
 
     rev_month = ""
-    stock_rev_map = {}   # {code: {"yoy": float, "mom": float}}
-    sector_agg = {}      # {sector: {"count": int, "curr": float, "last_yr": float, "prev_mo": float, "ytd_curr": float, "ytd_last_yr": float}}
+    records = []
 
-    for row in all_rows:
+    for row in (twse_rev + tpex_rev):
         c_code = find_col(row, ["公司代號"])
         if not c_code:
             continue
@@ -84,7 +188,6 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
                 ym = str(row[c_ym]).strip()
                 rev_month = f"{ym[:-2]}/{ym[-2:]}" if len(ym) >= 4 else ym
 
-        # 決定產業名稱
         sector = stock_sector_map.get(code, "")
         if not sector:
             c_sec = find_col(row, ["產業別"])
@@ -93,27 +196,41 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
         if not sector or sector in ["其他", "其他業", "ETF", "存託憑證"]:
             continue
 
-        curr = to_float(row.get(find_col(row, ["當月營收"])))
-        prev_mo = to_float(row.get(find_col(row, ["上月營收"])))
-        last_yr = to_float(row.get(find_col(row, ["去年當月營收"])))
-        ytd_curr = to_float(row.get(find_col(row, ["當月累計營收"])))
-        ytd_last_yr = to_float(row.get(find_col(row, ["去年累計營收"])))
-        yoy = to_float(row.get(find_col(row, ["去年同月增減"])))
-        mom = to_float(row.get(find_col(row, ["上月比較增減"])))
+        records.append({
+            "code": code,
+            "sector": sector,
+            "curr": to_float(row.get(find_col(row, ["當月營收"]))),
+            "prev_mo": to_float(row.get(find_col(row, ["上月營收"]))),
+            "last_yr": to_float(row.get(find_col(row, ["去年當月營收"]))),
+            "ytd_curr": to_float(row.get(find_col(row, ["當月累計營收"]))),
+            "ytd_last_yr": to_float(row.get(find_col(row, ["去年累計營收"]))),
+            "yoy": to_float(row.get(find_col(row, ["去年同月增減"]))),
+            "mom": to_float(row.get(find_col(row, ["上月比較增減"]))),
+        })
 
-        if curr <= 0 or last_yr <= 0:
+    # 若 OpenAPI 抓不到足夠資料，自動啟用 MOPS 靜態總表備援
+    if len(records) < 300:
+        print("OpenAPI 資料不足，啟動 MOPS 靜態總表備援...")
+        rev_month, records = fetch_mops_fallback(stock_sector_map)
+
+    stock_rev_map = {}
+    sector_agg = {}
+
+    for rec in records:
+        if rec["curr"] <= 0 or rec["last_yr"] <= 0:
             continue
+        code = rec["code"]
+        sec = rec["sector"]
+        stock_rev_map[code] = {"yoy": round(rec["yoy"], 1), "mom": round(rec["mom"], 1)}
 
-        stock_rev_map[code] = {"yoy": round(yoy, 1), "mom": round(mom, 1)}
-
-        if sector not in sector_agg:
-            sector_agg[sector] = {"count": 0, "curr": 0.0, "last_yr": 0.0, "prev_mo": 0.0, "ytd_curr": 0.0, "ytd_last_yr": 0.0}
-        sector_agg[sector]["count"] += 1
-        sector_agg[sector]["curr"] += curr
-        sector_agg[sector]["last_yr"] += last_yr
-        sector_agg[sector]["prev_mo"] += prev_mo
-        sector_agg[sector]["ytd_curr"] += ytd_curr
-        sector_agg[sector]["ytd_last_yr"] += ytd_last_yr
+        if sec not in sector_agg:
+            sector_agg[sec] = {"count": 0, "curr": 0.0, "last_yr": 0.0, "prev_mo": 0.0, "ytd_curr": 0.0, "ytd_last_yr": 0.0}
+        sector_agg[sec]["count"] += 1
+        sector_agg[sec]["curr"] += rec["curr"]
+        sector_agg[sec]["last_yr"] += rec["last_yr"]
+        sector_agg[sec]["prev_mo"] += rec["prev_mo"]
+        sector_agg[sec]["ytd_curr"] += rec["ytd_curr"]
+        sector_agg[sec]["ytd_last_yr"] += rec["ytd_last_yr"]
 
     sector_list = []
     sector_stage_map = {}
@@ -123,7 +240,6 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
         rev_yoy = ((d["curr"] - d["last_yr"]) / d["last_yr"]) * 100.0
         ytd_yoy = ((d["ytd_curr"] - d["ytd_last_yr"]) / d["ytd_last_yr"]) * 100.0 if d["ytd_last_yr"] > 0 else rev_yoy
         momentum = rev_yoy - ytd_yoy
-        # 若為1月份（單月YoY等於累計YoY），改用整體月增率作為邊際動能參考
         if abs(momentum) < 0.05 and d["prev_mo"] > 0:
             momentum = ((d["curr"] - d["prev_mo"]) / d["prev_mo"]) * 100.0
 
@@ -146,16 +262,15 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
             "stage": stage
         })
 
-    return rev_month, sector_list, sector_stage_map, stock_rev_map
+    return rev_month, len(stock_rev_map), sector_list, sector_stage_map, stock_rev_map
 
 def fetch_twse_inst_5d(dates):
-    """批次抓取近 5 個交易日證交所全市場三大法人買賣超"""
     inst_map = {}
     for d in dates:
         d_str = d.replace("-", "")
         url = f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={d_str}&selectType=ALLBUT0999"
         try:
-            r = requests.get(url, timeout=15, verify=False).json()
+            r = SESSION.get(url, timeout=15, verify=False).json()
             if r.get("stat") == "OK" and "data" in r:
                 for row in r["data"]:
                     code = row[0].strip()
@@ -169,7 +284,7 @@ def fetch_twse_inst_5d(dates):
                     inst_map[code]["inst_5d"] += (foreign_lots + trust_lots)
         except Exception as e:
             print(f"略過 {d_str} 法人資料: {e}")
-        time.sleep(1.5)
+        time.sleep(1.2)
     return inst_map
 
 def main():
@@ -182,8 +297,8 @@ def main():
     stock_sector_map = dict(zip(info_df["stock_id"], info_df["industry_category"]))
 
     print("2. 抓取全台股真實月營收大數據...")
-    rev_month, sector_list, sector_stage_map, stock_rev_map = fetch_monthly_revenue_bigdata(stock_sector_map)
-    print(f"營收資料月份: {rev_month}，共彙整 {len(sector_list)} 個實體產業。")
+    rev_month, rev_count, sector_list, sector_stage_map, stock_rev_map = fetch_monthly_revenue_bigdata(stock_sector_map)
+    print(f"營收基準月份: {rev_month}，成功納入 {rev_count} 家公司，彙整 {len(sector_list)} 個實體產業。")
 
     info_df["ticker"] = info_df.apply(
         lambda r: f"{r['stock_id']}.TW" if r["type"] == "twse" else f"{r['stock_id']}.TWO", axis=1
@@ -277,6 +392,7 @@ def main():
     output = {
         "updatedAt": now_str,
         "revMonth": rev_month,
+        "revCount": rev_count,
         "sectors": sector_list,
         "stocks": results
     }
