@@ -1,4 +1,4 @@
-import json, time, ssl, requests, urllib3
+import io, os, re, json, time, ssl, requests, urllib3
 import pandas as pd
 import yfinance as yf
 from datetime import datetime, timedelta
@@ -23,7 +23,7 @@ def get_session():
     s.mount("https://", TLSAdapter())
     s.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/html, */*"
+        "Accept": "application/json, text/csv, text/html, */*"
     })
     return s
 
@@ -83,6 +83,21 @@ def find_col(row, keywords):
             return k
     return None
 
+def find_col_any(row, keyword_groups):
+    for kws in keyword_groups:
+        col = find_col(row, kws)
+        if col:
+            return col
+    return None
+
+def find_field_idx(fields, include_kws, exclude_kws=None):
+    exclude_kws = exclude_kws or []
+    for idx, f in enumerate(fields):
+        name = str(f)
+        if all(k in name for k in include_kws) and not any(k in name for k in exclude_kws):
+            return idx
+    return -1
+
 def to_float(val):
     if val is None:
         return 0.0
@@ -93,6 +108,23 @@ def to_float(val):
         return float(s)
     except ValueError:
         return 0.0
+
+def load_prev_state():
+    """讀取上一版 data.json，用於比對每週集保大戶增減變化"""
+    if not os.path.exists("data.json"):
+        return {}, {}
+    try:
+        with open("data.json", "r", encoding="utf-8") as f:
+            old = json.load(f)
+        prev_tdcc_meta = {
+            "tdccDate": old.get("tdccDate", ""),
+            "prevMap": old.get("tdccPrevMap", {}),
+            "currMap": {s["code"]: s.get("major400Pct", 0.0) for s in old.get("stocks", []) if s.get("major400Pct", 0) > 0},
+            "diffMap": {s["code"]: s.get("major400Diff", 0.0) for s in old.get("stocks", [])}
+        }
+        return old, prev_tdcc_meta
+    except Exception:
+        return {}, {}
 
 def get_all_tw_stocks():
     url = "https://api.finmindtrade.com/api/v4/data"
@@ -108,6 +140,145 @@ def get_all_tw_stocks():
     except Exception as e:
         print(f"FinMind 清單讀取異常: {e}")
     return pd.DataFrame()
+
+def fetch_tdcc_major_holders(prev_tdcc_meta):
+    """一次抓取集保結算所全市場股權分散表，計算 400張/1000張大戶比例與週增減"""
+    url = "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5"
+    tdcc_date = ""
+    major_map = {}
+    try:
+        r = SESSION.get(url, timeout=30, verify=False)
+        df = pd.read_csv(io.BytesIO(r.content), dtype=str)
+        c_date = next((c for c in df.columns if "日期" in c), None)
+        c_code = next((c for c in df.columns if "代號" in c), None)
+        c_lvl = next((c for c in df.columns if "分級" in c), None)
+        c_pct = next((c for c in df.columns if "比例" in c), None)
+        if not (c_code and c_lvl and c_pct):
+            return "", {}, {}
+
+        if c_date and not df[c_date].dropna().empty:
+            raw_d = str(df[c_date].dropna().iloc[0]).strip()
+            tdcc_date = f"{raw_d[:4]}/{raw_d[4:6]}/{raw_d[6:8]}" if len(raw_d) == 8 else raw_d
+
+        df[c_code] = df[c_code].str.strip()
+        df = df[df[c_code].str.match(r"^[1-9]\d{3}$", na=False)]
+        df["lvl"] = pd.to_numeric(df[c_lvl], errors="coerce")
+        df["pct"] = pd.to_numeric(df[c_pct], errors="coerce").fillna(0.0)
+
+        # 分級 12~15 = 400張以上大戶；分級 15 = 1000張以上千張大戶
+        g400 = df[df["lvl"].isin([12, 13, 14, 15])].groupby(c_code)["pct"].sum()
+        g1000 = df[df["lvl"] == 15].groupby(c_code)["pct"].sum()
+
+        old_date = prev_tdcc_meta.get("tdccDate", "")
+        old_curr_map = prev_tdcc_meta.get("currMap", {})
+        old_prev_map = prev_tdcc_meta.get("prevMap", {})
+        old_diff_map = prev_tdcc_meta.get("diffMap", {})
+
+        is_new_week = bool(tdcc_date and old_date and tdcc_date != old_date and len(old_curr_map) > 100)
+        new_prev_map = old_curr_map if is_new_week else old_prev_map
+
+        for code, pct400 in g400.items():
+            p400 = round(float(pct400), 2)
+            p1000 = round(float(g1000.get(code, 0.0)), 2)
+            if is_new_week and code in old_curr_map:
+                diff = round(p400 - old_curr_map[code], 2)
+            elif not is_new_week and code in old_diff_map:
+                diff = round(float(old_diff_map[code]), 2)
+            elif code in new_prev_map:
+                diff = round(p400 - new_prev_map[code], 2)
+            else:
+                diff = 0.0
+            major_map[code] = {"p400": p400, "p1000": p1000, "diff": diff}
+
+        print(f"集保大戶資料日期: {tdcc_date}，共處理 {len(major_map)} 檔。")
+        return tdcc_date, major_map, new_prev_map
+    except Exception as e:
+        print(f"TDCC 集保大戶讀取失敗: {e}")
+        return "", {}, {}
+
+def fetch_margin_short():
+    """抓取上市與上櫃每日融資融券餘額，計算融資使用率、券資比與融資單日增減"""
+    twse_rows = fetch_open_json("https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN")
+    tpex_rows = fetch_open_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance")
+    margin_map = {}
+
+    for row in (twse_rows + tpex_rows):
+        c_code = find_col_any(row, [["代號"], ["Code"]])
+        if not c_code:
+            continue
+        code = str(row.get(c_code, "")).strip()
+        if len(code) != 4 or not code.isdigit() or code.startswith("0"):
+            continue
+
+        c_m_prev = find_col_any(row, [["融資", "前日餘額"], ["MarginPurchasePreviousBalance"]])
+        c_m_today = find_col_any(row, [["融資", "今日餘額"], ["MarginPurchaseTodayBalance"]])
+        c_m_limit = find_col_any(row, [["融資", "限額"], ["MarginPurchaseQuota"]])
+        c_s_today = find_col_any(row, [["融券", "今日餘額"], ["ShortSaleTodayBalance"]])
+
+        m_prev = to_float(row.get(c_m_prev))
+        m_today = to_float(row.get(c_m_today))
+        m_limit = to_float(row.get(c_m_limit))
+        s_today = to_float(row.get(c_s_today))
+
+        m_chg = int(round(m_today - m_prev))
+        m_use = round((m_today / m_limit) * 100.0, 1) if m_limit > 0 else 0.0
+        s_ratio = round((s_today / m_today) * 100.0, 1) if m_today > 0 else 0.0
+
+        margin_map[code] = {
+            "marginUse": m_use,
+            "shortRatio": s_ratio,
+            "marginChg": m_chg,
+            "marginBal": int(round(m_today)),
+            "shortBal": int(round(s_today))
+        }
+    print(f"融資融券資料取得共 {len(margin_map)} 檔。")
+    return margin_map
+
+def parse_punish_end_active(period_str, today_dt):
+    """判斷處置起訖日期是否仍在處置中，並整理簡短說明"""
+    if not period_str:
+        return True, ""
+    matches = re.findall(r"(\d{2,3})[./-](\d{1,2})[./-](\d{1,2})", str(period_str))
+    if len(matches) >= 2:
+        try:
+            ey, em, ed = int(matches[-1][0]) + 1911, int(matches[-1][1]), int(matches[-1][2])
+            end_dt = datetime(ey, em, ed)
+            if end_dt.date() < today_dt.date():
+                return False, ""
+            return True, f"至 {em:02d}/{ed:02d}"
+        except Exception:
+            pass
+    return True, str(period_str)[:18]
+
+def fetch_punish_stocks():
+    """抓取上市與上櫃目前公布處置股票名單"""
+    twse_p = fetch_open_json("https://openapi.twse.com.tw/v1/announcement/punish")
+    tpex_p = fetch_open_json("https://www.tpex.org.tw/openapi/v1/tpex_disposal_information")
+    today_dt = datetime.utcnow() + timedelta(hours=8)
+    punish_map = {}
+
+    for row in (twse_p + tpex_p):
+        c_code = find_col_any(row, [["代號"], ["Code"]])
+        if not c_code:
+            continue
+        code = str(row.get(c_code, "")).strip()
+        if len(code) != 4 or not code.isdigit():
+            continue
+
+        c_period = find_col_any(row, [["處置起訖"], ["起訖"], ["Period"]])
+        c_detail = find_col_any(row, [["處置措施"], ["處置內容"], ["Condition"]])
+        period_str = str(row.get(c_period, "")).strip() if c_period else ""
+        detail_str = str(row.get(c_detail, "")).strip() if c_detail else ""
+
+        is_active, end_label = parse_punish_end_active(period_str, today_dt)
+        if not is_active:
+            continue
+
+        freq = "20分盤" if "20" in detail_str or "二十分" in detail_str else ("5分盤" if "5" in detail_str or "五分" in detail_str else "分盤交易")
+        punish_map[code] = f"{freq} ({end_label})" if end_label else freq
+
+    print(f"目前處置中個股共 {len(punish_map)} 檔。")
+    return punish_map
 
 def fetch_mops_fallback(stock_sector_map):
     now = datetime.utcnow() + timedelta(hours=8)
@@ -155,8 +326,8 @@ def fetch_mops_fallback(stock_sector_map):
                                 "ytd_curr": to_float(row[7]),
                                 "ytd_last_yr": to_float(row[8]),
                             })
-            except Exception as e:
-                print(f"MOPS 靜態表讀取失敗 ({u}): {e}")
+            except Exception:
+                pass
         if len(records) >= 300:
             return f"{roc_y}/{m:02d}", records
     return "", []
@@ -237,7 +408,6 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
 
     sector_list = []
     sector_stage_map = {}
-    # 採用 +10% 作為強勢擴張基準線，提升族群鑑別度
     YOY_THRESHOLD = 10.0
 
     for sec, d in sector_agg.items():
@@ -273,52 +443,82 @@ def fetch_monthly_revenue_bigdata(stock_sector_map):
     return rev_month, len(stock_rev_map), sector_list, sector_stage_map, stock_rev_map
 
 def fetch_inst_5d(dates):
-    """抓取近 5 交易日上市(TWSE)與上櫃(TPEX)三大法人買賣超"""
     inst_map = {}
     for d in dates:
         d_str = d.replace("-", "")
-        # 1. 上市 TWSE
         url_twse = f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={d_str}&selectType=ALLBUT0999"
         try:
             r = SESSION.get(url_twse, timeout=15, verify=False).json()
             if r.get("stat") == "OK" and "data" in r:
+                fields = r.get("fields", [])
+                f_idx = find_field_idx(fields, ["外", "買賣超"], ["自營商"])
+                t_idx = find_field_idx(fields, ["投信", "買賣超"])
+                if f_idx < 0: f_idx = 4
+                if t_idx < 0: t_idx = 10
+
                 for row in r["data"]:
-                    code = row[0].strip()
+                    if len(row) <= max(f_idx, t_idx):
+                        continue
+                    code = str(row[0]).strip()
                     if len(code) != 4:
                         continue
-                    foreign_lots = to_float(row[4]) / 1000.0
-                    trust_lots = to_float(row[10]) / 1000.0
+                    foreign_lots = to_float(row[f_idx]) / 1000.0
+                    trust_lots = to_float(row[t_idx]) / 1000.0
                     if code not in inst_map:
-                        inst_map[code] = {"trust_hist": [], "inst_5d": 0.0}
+                        inst_map[code] = {"trust_hist": [], "foreign_hist": [], "trust_5d": 0.0, "foreign_5d": 0.0, "inst_5d": 0.0}
                     inst_map[code]["trust_hist"].append(trust_lots)
+                    inst_map[code]["foreign_hist"].append(foreign_lots)
+                    inst_map[code]["trust_5d"] += trust_lots
+                    inst_map[code]["foreign_5d"] += foreign_lots
                     inst_map[code]["inst_5d"] += (foreign_lots + trust_lots)
-        except Exception as e:
-            print(f"略過上市 {d_str} 法人資料: {e}")
+        except Exception:
+            pass
 
-        # 2. 上櫃 TPEX
         parts = d.split("-")
         roc_date = f"{int(parts[0]) - 1911}/{parts[1]}/{parts[2]}"
         url_tpex = f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D&d={roc_date}"
         try:
             r2 = SESSION.get(url_tpex, timeout=15, verify=False).json()
-            rows = r2.get("aaData") or (r2.get("tables", [{}])[0].get("data") if r2.get("tables") else [])
+            tables = r2.get("tables", [])
+            fields = r2.get("fields") or (tables[0].get("fields", []) if tables else [])
+            rows = r2.get("aaData") or (tables[0].get("data", []) if tables else [])
+            f_idx = find_field_idx(fields, ["外", "買賣超"], ["自營商"])
+            t_idx = find_field_idx(fields, ["投信", "買賣超"])
+            if f_idx < 0: f_idx = 10
+            if t_idx < 0: t_idx = 13
+
             for row in rows:
-                if len(row) >= 14:
-                    code = str(row[0]).strip()
-                    if len(code) != 4:
-                        continue
-                    foreign_lots = to_float(row[10]) / 1000.0
-                    trust_lots = to_float(row[13]) / 1000.0
-                    if code not in inst_map:
-                        inst_map[code] = {"trust_hist": [], "inst_5d": 0.0}
-                    inst_map[code]["trust_hist"].append(trust_lots)
-                    inst_map[code]["inst_5d"] += (foreign_lots + trust_lots)
+                if len(row) <= max(f_idx, t_idx):
+                    continue
+                code = str(row[0]).strip()
+                if len(code) != 4:
+                    continue
+                foreign_lots = to_float(row[f_idx]) / 1000.0
+                trust_lots = to_float(row[t_idx]) / 1000.0
+                if code not in inst_map:
+                    inst_map[code] = {"trust_hist": [], "foreign_hist": [], "trust_5d": 0.0, "foreign_5d": 0.0, "inst_5d": 0.0}
+                inst_map[code]["trust_hist"].append(trust_lots)
+                inst_map[code]["foreign_hist"].append(foreign_lots)
+                inst_map[code]["trust_5d"] += trust_lots
+                inst_map[code]["foreign_5d"] += foreign_lots
+                inst_map[code]["inst_5d"] += (foreign_lots + trust_lots)
         except Exception:
             pass
         time.sleep(1.0)
     return inst_map
 
+def calc_streak(hist_list):
+    days = 0
+    for v in hist_list:
+        if v > 0:
+            days += 1
+        else:
+            break
+    return days
+
 def main():
+    _, prev_tdcc_meta = load_prev_state()
+
     print("1. 取得全台股上市櫃官方產業清單...")
     info_df = get_all_tw_stocks()
     if info_df.empty:
@@ -327,8 +527,11 @@ def main():
 
     stock_sector_map = dict(zip(info_df["stock_id"], info_df["industry_category"]))
 
-    print("2. 抓取全台股真實月營收大數據...")
+    print("2. 抓取月營收大數據、集保大戶、融資融券與處置名單...")
     rev_month, rev_count, sector_list, sector_stage_map, stock_rev_map = fetch_monthly_revenue_bigdata(stock_sector_map)
+    tdcc_date, major_map, new_prev_tdcc_map = fetch_tdcc_major_holders(prev_tdcc_meta)
+    margin_map = fetch_margin_short()
+    punish_map = fetch_punish_stocks()
 
     info_df["ticker"] = info_df.apply(
         lambda r: f"{r['stock_id']}.TW" if r["type"] == "twse" else f"{r['stock_id']}.TWO", axis=1
@@ -336,7 +539,6 @@ def main():
     meta = info_df.set_index("ticker").to_dict("index")
     tickers = list(meta.keys())
 
-    # 取得大盤 0050 近半年資料作為相對強弱度 (RS) 基準
     ref = yf.Ticker("0050.TW").history(period="6mo")
     if ref.empty:
         ref = yf.Ticker("2330.TW").history(period="6mo")
@@ -346,7 +548,7 @@ def main():
     if len(ref) >= 21:
         bench_ret_20 = ((float(ref["Close"].iloc[-1]) - float(ref["Close"].iloc[-21])) / float(ref["Close"].iloc[-21])) * 100.0
 
-    print("3. 抓取近 5 交易日上市櫃三大法人籌碼...")
+    print("3. 抓取近 5 交易日上市櫃外資與投信籌碼...")
     inst_map = fetch_inst_5d(recent_5_dates)
 
     results = []
@@ -366,9 +568,12 @@ def main():
                 if len(df) < 60:
                     continue
 
+                code = meta[tk]["stock_id"]
+                is_punish = code in punish_map
                 vol_lots = df["Volume"] / 1000.0
                 avg_vol20 = vol_lots.rolling(20).mean().iloc[-1]
-                if pd.isna(avg_vol20) or avg_vol20 < 500:
+                # 處置股豁免 500 張均量過濾，避免因分盤交易量縮而查詢不到
+                if pd.isna(avg_vol20) or (avg_vol20 < 500 and not is_punish):
                     continue
 
                 close = df["Close"]
@@ -387,18 +592,15 @@ def main():
                 prev_price = float(close.iloc[-2])
                 open_price = float(df["Open"].iloc[-1])
                 chg_pct = round(((price - prev_price) / prev_price) * 100.0, 2) if prev_price > 0 else 0.0
-                vol_ratio = round(float(vol_lots.iloc[-1] / avg_vol20), 2)
+                vol_ratio = round(float(vol_lots.iloc[-1] / avg_vol20), 2) if avg_vol20 > 0 else 1.0
                 bias60 = round(((price - ma60) / ma60) * 100.0, 1)
 
-                # 四線糾結度 (%)
                 mas = [ma5, ma10, ma20, ma60]
                 ma_squeeze = round(((max(mas) - min(mas)) / min(mas)) * 100.0, 1) if min(mas) > 0 else 99.0
 
-                # 相對大盤 20 日強度 RS (%)
                 stock_ret_20 = ((price - float(close.iloc[-21])) / float(close.iloc[-21])) * 100.0 if len(close) >= 21 else 0.0
                 rs20 = round(stock_ret_20 - bench_ret_20, 1)
 
-                # 均線型態判讀
                 if price > ma60 and prev_price <= prev_ma60:
                     ma_pattern = "突破季線翻揚"
                 elif price < ma60 and prev_price >= prev_ma60:
@@ -412,21 +614,21 @@ def main():
                 else:
                     ma_pattern = "區間整理/偏弱"
 
-                code = meta[tk]["stock_id"]
                 sec = meta[tk]["industry_category"]
-                inst_info = inst_map.get(code, {"trust_hist": [], "inst_5d": 0.0})
-                trust_days = 0
-                for v in inst_info["trust_hist"]:
-                    if v > 0:
-                        trust_days += 1
-                    else:
-                        break
+                inst_info = inst_map.get(code, {"trust_hist": [], "foreign_hist": [], "trust_5d": 0.0, "foreign_5d": 0.0, "inst_5d": 0.0})
+                trust_days = calc_streak(inst_info["trust_hist"])
+                foreign_days = calc_streak(inst_info["foreign_hist"])
+                trust_5d = int(round(inst_info["trust_5d"]))
+                foreign_5d = int(round(inst_info["foreign_5d"]))
+                dual_inst = bool(foreign_5d > 0 and trust_5d > 0)
+
                 vol_5d = float(vol_lots.tail(5).sum())
                 inst_ratio = round((inst_info["inst_5d"] / vol_5d) * 100.0, 1) if vol_5d > 0 else 0.0
 
                 rev_info = stock_rev_map.get(code, {"yoy": 0.0, "mom": 0.0, "dualGrowth": False})
+                maj_info = major_map.get(code, {"p400": 0.0, "p1000": 0.0, "diff": 0.0})
+                mrg_info = margin_map.get(code, {"marginUse": 0.0, "shortRatio": 0.0, "marginChg": 0, "marginBal": 0, "shortBal": 0})
 
-                # 買賣點訊號與防守價
                 signal, defense = "觀察中", round(ma60, 2)
                 if price > ma60 and prev_price <= prev_ma60 and vol_ratio >= 1.8:
                     signal, defense = "🟢 帶量破季線買點", round(ma60, 2)
@@ -439,7 +641,6 @@ def main():
                 elif price < ma60 and prev_price >= prev_ma60:
                     signal, defense = "⚠️ 破季線退場", round(ma60, 2)
 
-                # 近 35 個交易日走勢（供網頁診斷彈窗畫圖）
                 sub = df.tail(35)
                 sub_ma20 = ma20_s.tail(35)
                 sub_ma60 = ma60_s.tail(35)
@@ -457,6 +658,8 @@ def main():
                     "name": meta[tk]["stock_name"],
                     "sector": sec,
                     "sectorStage": sector_stage_map.get(sec, "未分類"),
+                    "isPunish": is_punish,
+                    "punishInfo": punish_map.get(code, ""),
                     "price": round(price, 2),
                     "chgPct": chg_pct,
                     "ma5": round(ma5, 2), "ma20": round(ma20, 2), "ma60": round(ma60, 2),
@@ -466,8 +669,18 @@ def main():
                     "rs20": rs20,
                     "avgVol20": int(round(avg_vol20)),
                     "volRatio": vol_ratio,
+                    "foreignDays": foreign_days,
+                    "foreign5d": foreign_5d,
                     "trustDays": trust_days,
+                    "trust5d": trust_5d,
+                    "dualInst": dual_inst,
                     "instRatio": inst_ratio,
+                    "major400Pct": maj_info["p400"],
+                    "major1000Pct": maj_info["p1000"],
+                    "major400Diff": maj_info["diff"],
+                    "marginUse": mrg_info["marginUse"],
+                    "shortRatio": mrg_info["shortRatio"],
+                    "marginChg": mrg_info["marginChg"],
                     "revYoY": rev_info["yoy"],
                     "revMom": rev_info["mom"],
                     "dualGrowth": rev_info["dualGrowth"],
@@ -484,13 +697,15 @@ def main():
         "updatedAt": now_str,
         "revMonth": rev_month,
         "revCount": rev_count,
+        "tdccDate": tdcc_date,
+        "tdccPrevMap": new_prev_tdcc_map,
         "benchRet20": round(bench_ret_20, 1),
         "sectors": sector_list,
         "stocks": results
     }
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"完成！收錄 {len(sector_list)} 個實體產業與 {len(results)} 檔活躍股。")
+    print(f"完成！收錄 {len(sector_list)} 個實體產業與 {len(results)} 檔活躍/處置股。")
 
 if __name__ == "__main__":
     main()
