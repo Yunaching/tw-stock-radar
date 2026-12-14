@@ -3,95 +3,302 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台股實體產業循環與選股雷達</title>
+  <title>台股產業循環與選股戰情室 v4.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-6 font-sans">
-  <div class="max-w-7xl mx-auto space-y-6">
-    <!-- 頂部標題列 -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-800 pb-4">
+<body class="bg-slate-950 text-slate-100 min-h-screen p-3 md:p-6 font-sans">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- 頂部標題與全域控制 -->
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-slate-800 pb-4">
       <div>
-        <h1 class="text-2xl font-bold text-white flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-white flex items-center gap-2.5">
           <span class="w-2.5 h-6 bg-rose-500 rounded-full inline-block"></span>
-          台股實體產業循環與選股雷達
+          台股產業循環與選股戰情室 <span class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">v4.0 大數據版</span>
         </h1>
-        <p class="text-slate-400 text-sm mt-1">
+        <p class="text-slate-400 text-xs md:text-sm mt-1">
           盤後更新：<span id="updatedAt" class="text-emerald-400 font-mono">載入中...</span>
-          <span class="mx-2 text-slate-600">|</span>
+          <span class="mx-2 text-slate-700">|</span>
           實體營收基準：<span id="revMonth" class="text-amber-300 font-mono">--</span>
+          <span class="mx-2 text-slate-700">|</span>
+          大盤0050近20日：<span id="benchRet" class="text-cyan-300 font-mono">--</span>
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm">
           <input type="checkbox" id="minSectorFilter" checked class="accent-amber-400 w-4 h-4" onchange="renderAll()" />
           <span>僅顯示 ≥ 5 家的產業</span>
         </label>
-        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer text-sm">
+        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer text-xs md:text-sm">
           <input type="checkbox" id="liqFilter" checked class="accent-cyan-400 w-4 h-4" onchange="renderAll()" />
           <span>💧 流動性濾網 (20日均量 ≥ 500張)</span>
         </label>
       </div>
     </div>
 
-    <!-- 今日預警看板 -->
-    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-amber-400 mb-3">🚨 技術面與籌碼面觸發預警 (<span id="alertCount">0</span>)</h2>
-      <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm max-h-56 overflow-y-auto pr-1"></div>
+    <!-- 今日觸發預警橫幅 -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+      <div class="flex justify-between items-center mb-2.5">
+        <h2 class="text-sm font-bold text-amber-400">🚨 今日買賣點與轉折訊號預警 (<span id="alertCount">0</span> 檔)</h2>
+        <span class="text-xs text-slate-400">點擊卡片可直接開啟 35 日均線診斷圖</span>
+      </div>
+      <div id="alertGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs max-h-44 overflow-y-auto pr-1"></div>
     </div>
 
-    <!-- 主內容區：實體月營收四象限雷達 + 技術籌碼個股清單 -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 relative">
-        <div class="flex justify-between items-start mb-2">
+    <!-- 第一層：左側雙模式四象限雷達 + 右側 KPI 看板與一鍵策略快選 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- 左側雷達 (7欄) -->
+      <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+        <div class="flex flex-wrap justify-between items-start gap-2 mb-2">
           <div>
-            <h2 class="text-base font-bold">實體產業循環四象限雷達（全台股月營收大數據）</h2>
-            <p class="text-xs text-slate-400">X軸：產業整體月營收 YoY(%)｜Y軸：營收動能 (單月YoY − 累計YoY)</p>
+            <h2 id="radarTitle" class="text-base font-bold text-white">實體產業循環四象限雷達（全台股月營收大數據）</h2>
+            <p id="radarSub" class="text-xs text-slate-400">X軸：單月營收 YoY(%)｜Y軸：營收動能(單月−累計)｜氣泡大小：營收雙增比例</p>
           </div>
-          <button id="clearSectorBtn" onclick="selectSector(null)" class="hidden text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-md hover:bg-rose-500/30">
-            ✕ 清除產業篩選
+          <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
+            <button id="modeFundBtn" onclick="setRadarMode('fundamental')" class="px-2.5 py-1 rounded-md bg-rose-500 text-white font-semibold">📊 實體營收循環</button>
+            <button id="modeCapBtn" onclick="setRadarMode('capital')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white">💰 資金動能循環</button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <svg id="radarSvg" viewBox="0 0 600 410" class="w-full h-auto bg-slate-950 rounded-lg border border-slate-800 select-none"></svg>
+          <div id="tooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 border border-slate-600 rounded-lg p-3 text-xs shadow-2xl backdrop-blur-sm min-w-[205px]"></div>
+        </div>
+      </div>
+
+      <!-- 右側 KPI 與策略快選 (5欄) -->
+      <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+        <!-- 4張核心數據卡 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400">符合條件檔數</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="kpiMatched" class="text-2xl font-bold text-white font-mono">0</span>
+              <span id="kpiTotal" class="text-xs text-slate-500">/ 0 檔</span>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400">篩選結果平均量比</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="kpiVolRatio" class="text-2xl font-bold text-amber-400 font-mono">0.00</span>
+              <span class="text-xs text-slate-400">倍</span>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400">實體復甦期個股</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="kpiRecov" class="text-2xl font-bold text-amber-300 font-mono">0</span>
+              <span class="text-xs text-slate-400">檔</span>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400">實體擴張期個股</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="kpiExp" class="text-2xl font-bold text-rose-400 font-mono">0</span>
+              <span class="text-xs text-slate-400">檔</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 一鍵套用循環策略快選 -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex-1 flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-amber-400 flex items-center gap-1.5">⚡ 一鍵套用循環策略快選</h3>
+            <p class="text-xs text-slate-400 mt-0.5 mb-3">自動同步下方四大維度參數滑桿與篩選規則</p>
+            <div class="space-y-2.5">
+              <button onclick="applyPreset('recovery')" class="w-full text-left p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-amber-300 text-sm">套用：復甦期轉折起漲策略</span>
+                  <span class="text-[11px] bg-amber-500/20 text-amber-200 px-2 py-0.5 rounded">谷底翻揚</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">復甦期產業 ＋ 量比 ≥ 1.3x ＋ 相對大盤強勢 (RS > 0)</div>
+              </button>
+
+              <button onclick="applyPreset('expansion')" class="w-full text-left p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-rose-300 text-sm">套用：擴張期強勢主升策略</span>
+                  <span class="text-[11px] bg-rose-500/20 text-rose-200 px-2 py-0.5 rounded">主升爆發</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">擴張期產業 ＋ 標準多頭排列 ＋ 投信連買 ≥ 1天 ＋ YoY ≥ 10%</div>
+              </button>
+
+              <button onclick="applyPreset('squeeze')" class="w-full text-left p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-cyan-300 text-sm">套用：四線糾結壓縮待變股</span>
+                  <span class="text-[11px] bg-cyan-500/20 text-cyan-200 px-2 py-0.5 rounded">低基期突破</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">均線糾結度 ≤ 5% ＋ 季線乖離 ≤ 10% ＋ 量比 ≥ 1.2x</div>
+              </button>
+            </div>
+          </div>
+
+          <button onclick="resetFilters()" class="mt-3 w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-medium transition">
+            重置所有條件（顯示全部活躍股）
           </button>
         </div>
-        <div class="relative">
-          <svg id="radarSvg" viewBox="0 0 560 440" class="w-full h-auto bg-slate-950 rounded-lg border border-slate-800 select-none"></svg>
-          <div id="tooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 border border-slate-600 rounded-lg p-3 text-xs shadow-xl backdrop-blur-sm min-w-[195px]"></div>
+      </div>
+    </div>
+
+    <!-- 第二層：四大維度互動參數滑桿 -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- 1. 技術線型 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-bold text-white">1. 技術線型</span>
+          <span class="text-[11px] text-slate-400">趨勢與位階</span>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">均線型態篩選</label>
+          <select id="fMaPattern" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <option value="ALL">全部型態</option>
+            <option value="突破季線翻揚">突破季線翻揚</option>
+            <option value="四線糾結待變">四線糾結待變 (≤5%)</option>
+            <option value="標準多頭排列">標準多頭排列</option>
+            <option value="回測月線支撐">回測月線支撐</option>
+            <option value="跌破季線轉弱">跌破季線轉弱</option>
+          </select>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">季線乖離率上限</span>
+            <span id="lblBias" class="font-mono text-cyan-400 font-bold">+40%</span>
+          </div>
+          <input type="range" id="fBiasMax" min="-10" max="40" step="2" value="40" oninput="syncLabels(); renderAll()" class="w-full accent-cyan-400" />
         </div>
       </div>
 
-      <div class="lg:col-span-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col">
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-          <h2 class="text-base font-bold">
-            個股技術與籌碼清單 (<span id="countSpan">0</span>)
-            <span id="activeSectorBadge" class="hidden ml-2 text-xs bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full"></span>
-          </h2>
-          <input id="searchInput" type="text" placeholder="搜尋代號/名稱/產業..." oninput="renderAll()"
-            class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+      <!-- 2. 價量結構 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-bold text-white">2. 價量結構</span>
+          <span class="text-[11px] text-slate-400">動能與強弱</span>
         </div>
-
-        <!-- 實體循環階段快篩按鈕 -->
-        <div class="flex flex-wrap gap-1.5 mb-3 text-xs">
-          <button onclick="setStageFilter('ALL')" id="btn-ALL" class="stage-btn ring-2 ring-white px-2.5 py-1 rounded-md bg-slate-700 text-white font-medium">全部循環</button>
-          <button onclick="setStageFilter('復甦期')" id="btn-復甦期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20">🟡 復甦期產業</button>
-          <button onclick="setStageFilter('擴張期')" id="btn-擴張期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20">🔴 擴張期產業</button>
-          <button onclick="setStageFilter('趨緩期')" id="btn-趨緩期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20">🔵 趨緩期</button>
-          <button onclick="setStageFilter('衰退期')" id="btn-衰退期" class="stage-btn px-2.5 py-1 rounded-md bg-slate-950 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20">🟢 衰退期</button>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">成交量倍數下限 (量比)</span>
+            <span id="lblVol" class="font-mono text-amber-400 font-bold">0.5x</span>
+          </div>
+          <input type="range" id="fVolMin" min="0.5" max="3.5" step="0.1" value="0.5" oninput="syncLabels(); renderAll()" class="w-full accent-amber-400" />
         </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs text-slate-300">
+          <input type="checkbox" id="fRsStrong" onchange="renderAll()" class="accent-amber-400 w-3.5 h-3.5" />
+          <span>只看跑贏大盤強勢股 (20日RS > 0)</span>
+        </label>
+      </div>
 
-        <div class="overflow-x-auto max-h-[400px] overflow-y-auto">
-          <table class="w-full text-left text-sm whitespace-nowrap">
-            <thead class="text-xs text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
-              <tr>
-                <th class="py-2 pr-2">代號/名稱</th>
-                <th class="py-2 pr-2">產業 (循環位置)</th>
-                <th class="py-2 pr-2">現價 / 防守價</th>
-                <th class="py-2 pr-2">單月YoY</th>
-                <th class="py-2 pr-2">投信連買</th>
-                <th class="py-2">買賣點訊號</th>
-              </tr>
-            </thead>
-            <tbody id="stockTable" class="divide-y divide-slate-800/60"></tbody>
-          </table>
+      <!-- 3. 法人籌碼 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-bold text-white">3. 法人籌碼</span>
+          <span class="text-[11px] text-slate-400">投信與外資</span>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">投信連買天數下限</span>
+            <span id="lblTrust" class="font-mono text-emerald-400 font-bold">0 天</span>
+          </div>
+          <input type="range" id="fTrustMin" min="0" max="10" step="1" value="0" oninput="syncLabels(); renderAll()" class="w-full accent-emerald-400" />
+        </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs text-slate-300">
+          <input type="checkbox" id="fTrustFresh" onchange="renderAll()" class="accent-emerald-400 w-3.5 h-3.5" />
+          <span>只看投信初買轉折 (連買 1～3 天)</span>
+        </label>
+      </div>
+
+      <!-- 4. 實體基本面 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-bold text-white">4. 實體基本面</span>
+          <span class="text-[11px] text-slate-400">月營收大數據</span>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">產業實體循環位置</label>
+          <select id="fStage" onchange="renderAll()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <option value="ALL">全部循環階段</option>
+            <option value="復甦期">🟡 復甦期產業 (轉折向上)</option>
+            <option value="擴張期">🔴 擴張期產業 (強勢爆發)</option>
+            <option value="趨緩期">🔵 趨緩期產業 (高檔放緩)</option>
+            <option value="衰退期">🟢 衰退期產業 (弱勢探底)</option>
+          </select>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">個股單月營收 YoY 下限</span>
+            <span id="lblYoy" class="font-mono text-rose-400 font-bold">-30%</span>
+          </div>
+          <input type="range" id="fYoyMin" min="-30" max="50" step="5" value="-30" oninput="syncLabels(); renderAll()" class="w-full accent-rose-400" />
         </div>
       </div>
+    </div>
+
+    <!-- 第三層：全寬即時選股結果戰情表 -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-white">即時選股結果清單</h2>
+          <span id="activeSectorBadge" class="hidden text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2.5 py-0.5 rounded-full"></span>
+          <button id="clearSectorBtn" onclick="selectSector(null)" class="hidden text-xs text-rose-400 hover:underline">✕ 清除產業鎖定</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="searchInput" type="text" placeholder="搜尋代號 / 名稱 / 產業..." oninput="renderAll()"
+            class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs md:text-sm text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs md:text-sm whitespace-nowrap">
+          <thead class="text-xs text-slate-400 border-b border-slate-800 bg-slate-950/60">
+            <tr>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('code')">代號 / 名稱 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('sector')">所屬產業 (實體循環) ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('chgPct')">現價 / 漲跌幅 ↕</th>
+              <th class="py-2.5 px-2">均線型態 (季線乖離)</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('volRatio')">量比 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('rs20')">20日RS ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('trustDays')">投信連買 ↕</th>
+              <th class="py-2.5 px-2 cursor-pointer hover:text-white" onclick="sortBy('revYoY')">單月YoY ↕</th>
+              <th class="py-2.5 px-2">防守價 / 訊號</th>
+              <th class="py-2.5 px-2 text-right">診斷</th>
+            </tr>
+          </thead>
+          <tbody id="stockTable" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+      <div id="loadMoreWrap" class="mt-3 text-center hidden">
+        <button onclick="showAllRows = true; renderAll()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300">
+          顯示全部符合條件的個股
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 個股 35 日走勢與四維度診斷彈窗 -->
+  <div id="diagModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-start border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="mTitle" class="text-xl font-bold text-white">--</h3>
+          <p id="mSub" class="text-xs text-slate-400 mt-0.5">--</p>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <!-- 35日均線走勢 SVG -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div class="flex flex-wrap justify-between items-center text-[11px] text-slate-400 mb-2">
+          <span>近 35 交易日收盤與均線走勢</span>
+          <div class="flex gap-3">
+            <span class="text-cyan-400">━ 收盤價</span>
+            <span class="text-amber-400">━ 20日線</span>
+            <span class="text-purple-400">━ 60日季線</span>
+            <span class="text-rose-400">┄ 參考防守價</span>
+          </div>
+        </div>
+        <svg id="mChartSvg" viewBox="0 0 540 200" class="w-full h-auto"></svg>
+      </div>
+
+      <!-- 四維度操作劇本 -->
+      <div id="mScript" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
     </div>
   </div>
 
@@ -99,15 +306,19 @@
     let rawStocks = [];
     let rawSectors = [];
     let selectedSector = null;
-    let selectedStage = 'ALL';
+    let radarMode = 'fundamental';
+    let sortKey = 'volRatio';
+    let sortAsc = false;
+    let showAllRows = false;
 
     async function init() {
       try {
         const res = await fetch('./data.json?t=' + Date.now());
         const json = await res.json();
         document.getElementById('updatedAt').textContent = json.updatedAt || '未知';
-        const mText = json.revMonth ? `${json.revMonth} (涵蓋 ${json.revCount || 0} 家上市櫃)` : '尚未取得營收';
-        document.getElementById('revMonth').textContent = mText;
+        document.getElementById('revMonth').textContent = json.revMonth ? `${json.revMonth} (${json.revCount || 0}家)` : '最新月份';
+        const bRet = json.benchRet20 || 0;
+        document.getElementById('benchRet').textContent = `${bRet > 0 ? '+' : ''}${bRet}%`;
         rawStocks = json.stocks || [];
         rawSectors = json.sectors || [];
         renderAll();
@@ -116,14 +327,69 @@
       }
     }
 
-    function setStageFilter(stage) {
-      selectedStage = stage;
-      document.querySelectorAll('.stage-btn').forEach(b => {
-        b.classList.remove('ring-2', 'ring-white');
-      });
-      const activeBtn = document.getElementById('btn-' + stage);
-      if (activeBtn) activeBtn.classList.add('ring-2', 'ring-white');
+    function setRadarMode(mode) {
+      radarMode = mode;
+      const fBtn = document.getElementById('modeFundBtn');
+      const cBtn = document.getElementById('modeCapBtn');
+      if (mode === 'fundamental') {
+        fBtn.className = 'px-2.5 py-1 rounded-md bg-rose-500 text-white font-semibold';
+        cBtn.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white';
+        document.getElementById('radarTitle').textContent = '實體產業循環四象限雷達（全台股月營收大數據）';
+        document.getElementById('radarSub').textContent = 'X軸：單月營收 YoY(%)｜Y軸：營收動能(單月−累計)｜氣泡大小：營收雙增比例';
+      } else {
+        cBtn.className = 'px-2.5 py-1 rounded-md bg-cyan-500 text-slate-950 font-semibold';
+        fBtn.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white';
+        document.getElementById('radarTitle').textContent = '資金動能循環四象限雷達（技術與法人籌碼）';
+        document.getElementById('radarSub').textContent = 'X軸：站上季線家數比例(%)｜Y軸：近5日法人買超集中度(%)｜氣泡大小：活躍家數';
+      }
       renderAll();
+    }
+
+    function syncLabels() {
+      const bias = document.getElementById('fBiasMax').value;
+      document.getElementById('lblBias').textContent = (bias > 0 ? '+' : '') + bias + '%';
+      document.getElementById('lblVol').textContent = Number(document.getElementById('fVolMin').value).toFixed(1) + 'x';
+      document.getElementById('lblTrust').textContent = document.getElementById('fTrustMin').value + ' 天';
+      const yoy = document.getElementById('fYoyMin').value;
+      document.getElementById('lblYoy').textContent = (yoy > 0 ? '+' : '') + yoy + '%';
+    }
+
+    function applyPreset(type) {
+      resetFilters(false);
+      if (type === 'recovery') {
+        document.getElementById('fStage').value = '復甦期';
+        document.getElementById('fVolMin').value = 1.3;
+        document.getElementById('fRsStrong').checked = true;
+      } else if (type === 'expansion') {
+        document.getElementById('fStage').value = '擴張期';
+        document.getElementById('fMaPattern').value = '標準多頭排列';
+        document.getElementById('fTrustMin').value = 1;
+        document.getElementById('fYoyMin').value = 10;
+      } else if (type === 'squeeze') {
+        document.getElementById('fMaPattern').value = '四線糾結待變';
+        document.getElementById('fBiasMax').value = 10;
+        document.getElementById('fVolMin').value = 1.2;
+      }
+      syncLabels();
+      renderAll();
+    }
+
+    function resetFilters(doRender = true) {
+      selectedSector = null;
+      document.getElementById('clearSectorBtn').classList.add('hidden');
+      document.getElementById('activeSectorBadge').classList.add('hidden');
+      document.getElementById('fMaPattern').value = 'ALL';
+      document.getElementById('fBiasMax').value = 40;
+      document.getElementById('fVolMin').value = 0.5;
+      document.getElementById('fRsStrong').checked = false;
+      document.getElementById('fTrustMin').value = 0;
+      document.getElementById('fTrustFresh').checked = false;
+      document.getElementById('fStage').value = 'ALL';
+      document.getElementById('fYoyMin').value = -30;
+      document.getElementById('searchInput').value = '';
+      showAllRows = false;
+      syncLabels();
+      if (doRender) renderAll();
     }
 
     function selectSector(sec) {
@@ -138,65 +404,180 @@
         btn.classList.add('hidden');
         badge.classList.add('hidden');
       }
+      showAllRows = false;
       renderAll();
     }
 
-    function stageBadgeColor(stage) {
-      if (stage === '擴張期') return 'text-rose-400';
-      if (stage === '復甦期') return 'text-amber-400';
-      if (stage === '趨緩期') return 'text-sky-400';
-      return 'text-emerald-400';
+    function sortBy(key) {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else { sortKey = key; sortAsc = false; }
+      renderAll();
+    }
+
+    function stageColor(stage) {
+      if (stage === '擴張期') return 'text-rose-400 bg-rose-500/15 border-rose-500/30';
+      if (stage === '復甦期') return 'text-amber-300 bg-amber-500/15 border-amber-500/30';
+      if (stage === '趨緩期') return 'text-sky-300 bg-sky-500/15 border-sky-500/30';
+      return 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30';
     }
 
     function renderAll() {
       const useLiq = document.getElementById('liqFilter').checked;
       const min5 = document.getElementById('minSectorFilter').checked;
+      const maPat = document.getElementById('fMaPattern').value;
+      const biasMax = Number(document.getElementById('fBiasMax').value);
+      const volMin = Number(document.getElementById('fVolMin').value);
+      const rsStrong = document.getElementById('fRsStrong').checked;
+      const trustMin = Number(document.getElementById('fTrustMin').value);
+      const trustFresh = document.getElementById('fTrustFresh').checked;
+      const stageVal = document.getElementById('fStage').value;
+      const yoyMin = Number(document.getElementById('fYoyMin').value);
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
 
-      const tableFiltered = rawStocks.filter(s =>
-        (!useLiq || s.avgVol20 >= 500) &&
+      const liqBase = rawStocks.filter(s => !useLiq || s.avgVol20 >= 500);
+
+      // KPI 統計（基於流動性篩選後母體）
+      document.getElementById('kpiTotal').textContent = `/ ${liqBase.length} 檔`;
+      document.getElementById('kpiRecov').textContent = liqBase.filter(s => s.sectorStage === '復甦期').length;
+      document.getElementById('kpiExp').textContent = liqBase.filter(s => s.sectorStage === '擴張期').length;
+
+      // 多維度過濾
+      let filtered = liqBase.filter(s =>
         (!selectedSector || s.sector === selectedSector) &&
-        (selectedStage === 'ALL' || s.sectorStage === selectedStage) &&
+        (maPat === 'ALL' || s.maPattern === maPat) &&
+        (s.bias60 <= biasMax) &&
+        (s.volRatio >= volMin) &&
+        (!rsStrong || s.rs20 > 0) &&
+        (s.trustDays >= trustMin) &&
+        (!trustFresh || (s.trustDays >= 1 && s.trustDays <= 3)) &&
+        (stageVal === 'ALL' || s.sectorStage === stageVal) &&
+        (s.revYoY >= yoyMin) &&
         (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q))
       );
 
-      // 1. 今日預警看板
-      const alerts = tableFiltered.filter(s => s.signal !== '觀察中');
+      filtered.sort((a, b) => {
+        const va = a[sortKey], vb = b[sortKey];
+        if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      document.getElementById('kpiMatched').textContent = filtered.length;
+      const avgVr = filtered.length ? (filtered.reduce((acc, s) => acc + s.volRatio, 0) / filtered.length).toFixed(2) : '0.00';
+      document.getElementById('kpiVolRatio').textContent = avgVr;
+
+      // 今日預警看板
+      const alerts = filtered.filter(s => s.signal !== '觀察中');
       document.getElementById('alertCount').textContent = alerts.length;
       document.getElementById('alertGrid').innerHTML = alerts.length
-        ? alerts.map(s => `<div class="bg-slate-950 border border-slate-800 p-3 rounded-lg">
+        ? alerts.map(s => `<div onclick="openModal('${s.code}')" class="cursor-pointer bg-slate-950 border border-slate-800 hover:border-amber-500/50 p-2.5 rounded-lg transition">
             <div class="font-bold text-white">${s.signal}</div>
-            <div class="mt-1 text-slate-300">${s.code} ${s.name} <span class="text-xs text-slate-500">(${s.sector})</span></div>
-            <div class="text-xs text-slate-400 mt-1">現價 ${s.price} | 防守 ${s.defensePrice} | 營收YoY ${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</div>
+            <div class="mt-1 text-slate-200 font-medium">${s.code} ${s.name} <span class="text-slate-500">(${s.sector})</span></div>
+            <div class="text-slate-400 mt-0.5 font-mono">現價 ${s.price} | 防守 ${s.defensePrice} | RS ${s.rs20 > 0 ? '+' : ''}${s.rs20}%</div>
           </div>`).join('')
-        : '<div class="text-slate-500 col-span-full">目前篩選範圍內無個股觸發買賣點訊號。</div>';
+        : '<div class="text-slate-500 col-span-full py-2">目前篩選條件下無個股觸發買賣點訊號。</div>';
 
-      // 2. 個股清單
-      document.getElementById('countSpan').textContent = tableFiltered.length;
-      document.getElementById('stockTable').innerHTML = tableFiltered.map(s => `
-        <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 pr-2 font-medium text-white">${s.code} ${s.name}</td>
-          <td class="py-2.5 pr-2 text-xs">
-            <span class="text-slate-300">${s.sector}</span>
-            <span class="ml-1 ${stageBadgeColor(s.sectorStage)}">[${s.sectorStage}]</span>
+      // 渲染表格（預設前 80 筆確保極速流暢）
+      const visibleRows = showAllRows ? filtered : filtered.slice(0, 80);
+      document.getElementById('loadMoreWrap').classList.toggle('hidden', showAllRows || filtered.length <= 80);
+
+      document.getElementById('stockTable').innerHTML = visibleRows.map(s => `
+        <tr class="hover:bg-slate-800/40 cursor-pointer" onclick="openModal('${s.code}')">
+          <td class="py-2.5 px-2 font-bold text-white">${s.code} ${s.name}</td>
+          <td class="py-2.5 px-2">
+            <span class="text-slate-300 text-xs">${s.sector}</span>
+            <span class="ml-1 text-[11px] px-1.5 py-0.5 rounded border ${stageColor(s.sectorStage)}">${s.sectorStage}</span>
           </td>
-          <td class="py-2.5 pr-2 font-mono">${s.price} <span class="text-xs text-rose-400">/ ${s.defensePrice}</span></td>
-          <td class="py-2.5 pr-2 font-mono ${s.revYoY >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</td>
-          <td class="py-2.5 pr-2">${s.trustDays} 天</td>
-          <td class="py-2.5 font-medium">${s.signal}</td>
+          <td class="py-2.5 px-2 font-mono">
+            <span class="text-white font-semibold">${s.price}</span>
+            <span class="ml-1 text-xs ${s.chgPct >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${s.chgPct > 0 ? '+' : ''}${s.chgPct}%</span>
+          </td>
+          <td class="py-2.5 px-2">
+            <div class="text-slate-200 text-xs">${s.maPattern}</div>
+            <div class="text-[11px] text-slate-500 font-mono">季線乖離 ${s.bias60 > 0 ? '+' : ''}${s.bias60}%</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono font-bold ${s.volRatio >= 1.5 ? 'text-amber-400' : 'text-slate-300'}">${s.volRatio.toFixed(1)}x</td>
+          <td class="py-2.5 px-2 font-mono ${s.rs20 >= 0 ? 'text-rose-400' : 'text-slate-400'}">${s.rs20 > 0 ? '+' : ''}${s.rs20}%</td>
+          <td class="py-2.5 px-2 font-mono ${s.trustDays > 0 ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${s.trustDays} 天</td>
+          <td class="py-2.5 px-2 font-mono ${s.revYoY >= 10 ? 'text-rose-400 font-bold' : (s.revYoY >= 0 ? 'text-amber-300' : 'text-emerald-400')}">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</td>
+          <td class="py-2.5 px-2">
+            <div class="text-xs font-medium">${s.signal}</div>
+            <div class="text-[11px] text-rose-400 font-mono">防守 ${s.defensePrice}</div>
+          </td>
+          <td class="py-2.5 px-2 text-right">
+            <button class="px-2.5 py-1 rounded bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs text-cyan-300 font-medium transition">診斷</button>
+          </td>
         </tr>`).join('');
 
-      // 3. 實體月營收四象限 SVG 雷達圖
-      renderRadar(rawSectors, min5);
+      renderRadar(liqBase, min5);
     }
 
-    function renderRadar(sectors, min5) {
-      const L = 52, R = 530, T = 26, B = 395;
+    function renderRadar(liqBase, min5) {
+      const L = 54, R = 570, T = 26, B = 365;
       const W = R - L, H = B - T;
-      const xMin = -30, xMax = 50, xSpan = xMax - xMin;
-      const midX = L + ((0 - xMin) / xSpan) * W;
-      const yMin = -25, yMax = 25, ySpan = yMax - yMin;
-      const midY = B - ((0 - yMin) / ySpan) * H;
+      let xMin, xMax, midValX, yMin, yMax, midValY, xTicks, yTicks, qTitles, xLabel;
+      let bubbles = [];
+
+      if (radarMode === 'fundamental') {
+        xMin = -30; xMax = 50; midValX = 10; // +10% 強勢擴張基準線
+        yMin = -25; yMax = 25; midValY = 0;
+        xTicks = [-30, -10, 10, 30, 50];
+        yTicks = [-25, -12, 0, 12, 25];
+        qTitles = ['復甦期 (轉折/溫和成長)', '擴張期 (YoY≥10% 加速)', '衰退期 (弱勢探底)', '趨緩期 (高檔降速)'];
+        xLabel = '產業整體單月營收年增率 YoY (%) [基準線 +10%]';
+
+        bubbles = rawSectors
+          .filter(d => !min5 || d.stockCount >= 5)
+          .map(d => {
+            const cx = L + ((Math.max(xMin, Math.min(xMax, d.revYoY)) - xMin) / (xMax - xMin)) * W;
+            const cy = B - ((Math.max(yMin, Math.min(yMax, d.momentum)) - yMin) / (yMax - yMin)) * H;
+            const r = Math.min(20, Math.max(7, 6 + (d.dualGrowthPct / 100) * 14));
+            const color = d.stage === '擴張期' ? '#f43f5e' : (d.stage === '復甦期' ? '#f59e0b' : (d.stage === '趨緩期' ? '#38bdf8' : '#10b981'));
+            return {
+              sec: d.sector, count: d.stockCount, cx, cy, r, color, stage: d.stage,
+              line1: `單月營收 YoY：${d.revYoY > 0 ? '+' : ''}${d.revYoY}%`,
+              line2: `營收邊際動能：${d.momentum > 0 ? '+' : ''}${d.momentum}%`,
+              line3: `營收雙增家數比：${d.dualGrowthPct}%`
+            };
+          });
+      } else {
+        xMin = 0; xMax = 100; midValX = 50;
+        yMin = -20; yMax = 30; midValY = 5;
+        xTicks = [0, 25, 50, 75, 100];
+        yTicks = [-20, -10, 5, 18, 30];
+        qTitles = ['資金復甦 (法人先卡位)', '資金擴張 (全面多頭)', '資金撤出 (弱勢築底)', '高檔鈍化 (法人調節)'];
+        xLabel = '產業站上季線家數比例 (%) [基準線 50%]';
+
+        const secMap = {};
+        liqBase.forEach(s => {
+          if (!secMap[s.sector]) secMap[s.sector] = { count: 0, above: 0, instSum: 0 };
+          secMap[s.sector].count++;
+          if (s.above60) secMap[s.sector].above++;
+          secMap[s.sector].instSum += s.instRatio;
+        });
+
+        bubbles = Object.entries(secMap)
+          .filter(([_, d]) => !min5 || d.count >= 5)
+          .map(([sec, d]) => {
+            const xPct = (d.above / d.count) * 100;
+            const yVal = d.instSum / d.count;
+            const stage = xPct >= 50 ? (yVal >= 5 ? '擴張期' : '趨緩期') : (yVal >= 5 ? '復甦期' : '衰退期');
+            const color = stage === '擴張期' ? '#f43f5e' : (stage === '復甦期' ? '#f59e0b' : (stage === '趨緩期' ? '#38bdf8' : '#10b981'));
+            const cx = L + ((xPct - xMin) / (xMax - xMin)) * W;
+            const cy = B - ((Math.max(yMin, Math.min(yMax, yVal)) - yMin) / (yMax - yMin)) * H;
+            const r = Math.min(20, Math.max(7, 5 + Math.sqrt(d.count) * 1.8));
+            return {
+              sec, count: d.count, cx, cy, r, color, stage,
+              line1: `站上季線比例：${xPct.toFixed(1)}%`,
+              line2: `5日法人集中度：${yVal > 0 ? '+' : ''}${yVal.toFixed(1)}%`,
+              line3: `活躍股家數：${d.count} 檔`
+            };
+          });
+      }
+
+      bubbles.sort((a, b) => b.r - a.r);
+
+      const midX = L + ((midValX - xMin) / (xMax - xMin)) * W;
+      const midY = B - ((midValY - yMin) / (yMax - yMin)) * H;
 
       let html = `
         <rect x="${L}" y="${T}" width="${midX - L}" height="${midY - T}" fill="#f59e0b" fill-opacity="0.08"/>
@@ -204,13 +585,13 @@
         <rect x="${L}" y="${midY}" width="${midX - L}" height="${B - midY}" fill="#10b981" fill-opacity="0.07"/>
         <rect x="${midX}" y="${midY}" width="${R - midX}" height="${B - midY}" fill="#38bdf8" fill-opacity="0.07"/>
 
-        ${[-30, -15, 0, 15, 30, 50].map(v => {
-          const x = L + ((v - xMin) / xSpan) * W;
+        ${xTicks.map(v => {
+          const x = L + ((v - xMin) / (xMax - xMin)) * W;
           return `<line x1="${x}" y1="${T}" x2="${x}" y2="${B}" stroke="#1e293b" stroke-width="1"/>
-                  <text x="${x}" y="${B + 18}" text-anchor="middle" fill="#64748b" font-size="10">${v > 0 ? '+' : ''}${v}%</text>`;
+                  <text x="${x}" y="${B + 17}" text-anchor="middle" fill="#64748b" font-size="10">${v > 0 && radarMode==='fundamental' ? '+' : ''}${v}%</text>`;
         }).join('')}
-        ${[-25, -12, 0, 12, 25].map(v => {
-          const y = B - ((v - yMin) / ySpan) * H;
+        ${yTicks.map(v => {
+          const y = B - ((v - yMin) / (yMax - yMin)) * H;
           return `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#1e293b" stroke-width="1"/>
                   <text x="${L - 8}" y="${y + 3}" text-anchor="end" fill="#64748b" font-size="10">${v > 0 ? '+' : ''}${v}%</text>`;
         }).join('')}
@@ -218,53 +599,36 @@
         <line x1="${midX}" y1="${T}" x2="${midX}" y2="${B}" stroke="#475569" stroke-dasharray="4"/>
         <line x1="${L}" y1="${midY}" x2="${R}" y2="${midY}" stroke="#475569" stroke-dasharray="4"/>
 
-        <text x="${L + 8}" y="${T + 18}" fill="#fbbf24" font-size="11.5" font-weight="bold">復甦期 (衰退收斂)</text>
-        <text x="${R - 8}" y="${T + 18}" text-anchor="end" fill="#fb7185" font-size="11.5" font-weight="bold">擴張期 (正成長加速)</text>
-        <text x="${L + 8}" y="${B - 10}" fill="#34d399" font-size="11.5" font-weight="bold">衰退期 (負成長惡化)</text>
-        <text x="${R - 8}" y="${B - 10}" text-anchor="end" fill="#38bdf8" font-size="11.5" font-weight="bold">趨緩期 (增速放緩)</text>
-
-        <text x="${(L + R) / 2}" y="${B + 36}" text-anchor="middle" fill="#94a3b8" font-size="11">產業整體單月營收年增率 YoY (%)</text>
+        <text x="${L + 8}" y="${T + 17}" fill="#fbbf24" font-size="11" font-weight="bold">${qTitles[0]}</text>
+        <text x="${R - 8}" y="${T + 17}" text-anchor="end" fill="#fb7185" font-size="11" font-weight="bold">${qTitles[1]}</text>
+        <text x="${L + 8}" y="${B - 9}" fill="#34d399" font-size="11" font-weight="bold">${qTitles[2]}</text>
+        <text x="${R - 8}" y="${B - 9}" text-anchor="end" fill="#38bdf8" font-size="11" font-weight="bold">${qTitles[3]}</text>
+        <text x="${(L + R) / 2}" y="${B + 34}" text-anchor="middle" fill="#94a3b8" font-size="11">${xLabel}</text>
       `;
 
-      const bubbles = sectors
-        .filter(d => !min5 || d.stockCount >= 5)
-        .map(d => {
-          const clampedX = Math.max(xMin, Math.min(xMax, d.revYoY));
-          const clampedY = Math.max(yMin, Math.min(yMax, d.momentum));
-          const cx = L + ((clampedX - xMin) / xSpan) * W;
-          const cy = B - ((clampedY - yMin) / ySpan) * H;
-          const r = Math.min(20, Math.max(7, 5 + Math.sqrt(d.stockCount) * 1.7));
-          const color = d.stage === '擴張期' ? '#f43f5e' : (d.stage === '復甦期' ? '#f59e0b' : (d.stage === '趨緩期' ? '#38bdf8' : '#10b981'));
-          return { ...d, cx, cy, r, color };
-        })
-        .sort((a, b) => b.stockCount - a.stockCount);
-
-      if (bubbles.length === 0) {
-        html += `<text x="${(L + R) / 2}" y="${midY - 12}" text-anchor="middle" fill="#94a3b8" font-size="13">尚無營收產業資料（請確認 GitHub Actions 已執行最新版腳本）</text>`;
-      }
-
-      bubbles.forEach(b => {
-        const isSel = selectedSector === b.sector;
-        const opacity = selectedSector && !isSel ? 0.25 : 0.84;
+      window._radarBubbles = bubbles;
+      bubbles.forEach((b, idx) => {
+        const isSel = selectedSector === b.sec;
+        const opacity = selectedSector && !isSel ? 0.25 : 0.85;
         html += `
           <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}"
             fill="${b.color}" fill-opacity="${opacity}"
             stroke="${isSel ? '#ffffff' : 'rgba(255,255,255,0.65)'}" stroke-width="${isSel ? 2.5 : 1}"
             class="cursor-pointer transition-opacity"
-            onclick="selectSector('${b.sector}')"
-            onmousemove="showTip(event, '${b.sector}', ${b.stockCount}, ${b.revYoY}, ${b.ytdYoY}, ${b.momentum}, '${b.stage}', '${b.color}')"
+            onclick="selectSector(window._radarBubbles[${idx}].sec)"
+            onmousemove="showTip(event, ${idx})"
             onmouseleave="hideTip()" />`;
       });
 
       const placedBoxes = [
-        { x1: L, y1: T, x2: L + 135, y2: T + 26 },
-        { x1: R - 135, y1: T, x2: R, y2: T + 26 },
-        { x1: L, y1: B - 26, x2: L + 135, y2: B },
-        { x1: R - 135, y1: B - 26, x2: R, y2: B }
+        { x1: L, y1: T, x2: L + 145, y2: T + 25 },
+        { x1: R - 145, y1: T, x2: R, y2: T + 25 },
+        { x1: L, y1: B - 25, x2: L + 145, y2: B },
+        { x1: R - 145, y1: B - 25, x2: R, y2: B }
       ];
 
       bubbles.forEach(b => {
-        const labelW = b.sector.length * 10 + 6;
+        const labelW = b.sec.length * 10 + 6;
         const labelH = 14;
         const candidates = [
           { x: b.cx, y: b.cy - b.r - 5 },
@@ -272,16 +636,15 @@
           { x: b.cx + b.r + labelW / 2 + 4, y: b.cy + 4 },
           { x: b.cx - b.r - labelW / 2 - 4, y: b.cy + 4 }
         ];
-
         for (const pos of candidates) {
           const box = { x1: pos.x - labelW / 2, y1: pos.y - labelH, x2: pos.x + labelW / 2, y2: pos.y + 2 };
           if (box.x1 < L || box.x2 > R || box.y1 < T || box.y2 > B) continue;
           const hit = placedBoxes.some(p => !(box.x2 < p.x1 || box.x1 > p.x2 || box.y2 < p.y1 || box.y1 > p.y2));
-          if (!hit || selectedSector === b.sector) {
+          if (!hit || selectedSector === b.sec) {
             placedBoxes.push(box);
-            const txtOp = selectedSector && selectedSector !== b.sector ? 0.25 : 0.95;
+            const txtOp = selectedSector && selectedSector !== b.sec ? 0.25 : 0.95;
             html += `<text x="${pos.x}" y="${pos.y}" text-anchor="middle" fill="#f1f5f9" fill-opacity="${txtOp}"
-              font-size="10.5" font-weight="600" style="pointer-events:none; text-shadow: 0 1px 3px #020617;">${b.sector}</text>`;
+              font-size="10.5" font-weight="600" style="pointer-events:none; text-shadow: 0 1px 3px #020617;">${b.sec}</text>`;
             break;
           }
         }
@@ -290,26 +653,89 @@
       document.getElementById('radarSvg').innerHTML = html;
     }
 
-    function showTip(e, sec, count, yoy, ytd, mom, stage, color) {
+    function showTip(e, idx) {
+      const b = window._radarBubbles[idx];
+      if (!b) return;
       const tip = document.getElementById('tooltip');
       const rect = e.target.closest('div').getBoundingClientRect();
       tip.innerHTML = `
-        <div class="font-bold text-sm mb-1" style="color:${color}">${sec} <span class="text-slate-400 font-normal text-xs">(共 ${count} 家)</span></div>
-        <div class="text-slate-300">實體循環：<span class="font-semibold text-white">${stage}</span></div>
-        <div class="text-slate-300">單月營收 YoY：<span class="font-mono text-white">${yoy > 0 ? '+' : ''}${yoy}%</span></div>
-        <div class="text-slate-300">累計營收 YoY：<span class="font-mono text-white">${ytd > 0 ? '+' : ''}${ytd}%</span></div>
-        <div class="text-slate-300">邊際動能差：<span class="font-mono text-white">${mom > 0 ? '+' : ''}${mom}%</span></div>
-        <div class="text-[11px] text-cyan-400 mt-1.5">點擊氣泡可篩選該產業個股</div>
+        <div class="font-bold text-sm mb-1" style="color:${b.color}">${b.sec} <span class="text-slate-400 font-normal text-xs">(${b.count} 家)</span></div>
+        <div class="text-slate-300">目前階段：<span class="font-semibold text-white">${b.stage}</span></div>
+        <div class="text-slate-300">${b.line1}</div>
+        <div class="text-slate-300">${b.line2}</div>
+        <div class="text-slate-300">${b.line3}</div>
+        <div class="text-[11px] text-cyan-400 mt-1.5">點擊氣泡鎖定該產業個股</div>
       `;
       tip.classList.remove('hidden');
-      const left = Math.min(rect.width - 205, Math.max(8, e.clientX - rect.left + 12));
-      const top = Math.min(rect.height - 135, Math.max(8, e.clientY - rect.top - 10));
-      tip.style.left = left + 'px';
-      tip.style.top = top + 'px';
+      tip.style.left = Math.min(rect.width - 215, Math.max(8, e.clientX - rect.left + 12)) + 'px';
+      tip.style.top = Math.min(rect.height - 140, Math.max(8, e.clientY - rect.top - 10)) + 'px';
     }
 
     function hideTip() {
       document.getElementById('tooltip').classList.add('hidden');
+    }
+
+    function openModal(code) {
+      const s = rawStocks.find(x => x.code === code);
+      if (!s) return;
+      document.getElementById('mTitle').innerHTML = `${s.code} ${s.name} <span class="text-sm font-normal text-slate-400 ml-2">${s.sector} (${s.sectorStage})</span>`;
+      document.getElementById('mSub').textContent = `現價 ${s.price} (${s.chgPct > 0 ? '+' : ''}${s.chgPct}%) ｜ 訊號：${s.signal} ｜ 參考防守價：${s.defensePrice}`;
+
+      // 畫 35 日均線圖
+      const hist = s.hist35 || [];
+      const svg = document.getElementById('mChartSvg');
+      if (hist.length > 1) {
+        const allVals = hist.flatMap(d => [d[1], d[2], d[3]]).concat([s.defensePrice]);
+        const minV = Math.min(...allVals) * 0.985;
+        const maxV = Math.max(...allVals) * 1.015;
+        const spanV = maxV - minV || 1;
+        const L = 44, R = 525, T = 14, B = 176;
+        const W = R - L, H = B - T;
+        const toX = i => L + (i / (hist.length - 1)) * W;
+        const toY = v => B - ((v - minV) / spanV) * H;
+
+        const pathClose = hist.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d[1]).toFixed(1)}`).join(' ');
+        const pathMa20 = hist.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d[2]).toFixed(1)}`).join(' ');
+        const pathMa60 = hist.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d[3]).toFixed(1)}`).join(' ');
+        const defY = toY(s.defensePrice).toFixed(1);
+
+        svg.innerHTML = `
+          <text x="${L - 6}" y="${T + 8}" text-anchor="end" fill="#64748b" font-size="10">${maxV.toFixed(1)}</text>
+          <text x="${L - 6}" y="${B}" text-anchor="end" fill="#64748b" font-size="10">${minV.toFixed(1)}</text>
+          <text x="${L}" y="${B + 16}" fill="#64748b" font-size="10">${hist[0][0]}</text>
+          <text x="${R}" y="${B + 16}" text-anchor="end" fill="#64748b" font-size="10">${hist[hist.length - 1][0]}</text>
+          <line x1="${L}" y1="${defY}" x2="${R}" y2="${defY}" stroke="#f43f5e" stroke-dasharray="4" stroke-width="1.2"/>
+          <path d="${pathMa60}" fill="none" stroke="#c084fc" stroke-width="1.5"/>
+          <path d="${pathMa20}" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+          <path d="${pathClose}" fill="none" stroke="#22d3ee" stroke-width="2.2"/>
+        `;
+      } else {
+        svg.innerHTML = `<text x="270" y="100" text-anchor="middle" fill="#64748b" font-size="12">暫無歷史走勢資料</text>`;
+      }
+
+      document.getElementById('mScript').innerHTML = `
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+          <div class="font-bold text-amber-300 mb-1">1. 實體基本面 (${s.sectorStage})</div>
+          <div class="text-slate-300">最新單月營收 YoY <span class="font-mono text-white">${s.revYoY > 0 ? '+' : ''}${s.revYoY}%</span>，月增 MoM <span class="font-mono text-white">${s.revMom > 0 ? '+' : ''}${s.revMom}%</span>${s.dualGrowth ? '（達成營收雙增）' : ''}。</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+          <div class="font-bold text-cyan-300 mb-1">2. 技術線型與糾結度</div>
+          <div class="text-slate-300">目前型態為「<span class="text-white font-semibold">${s.maPattern}</span>」，四線糾結度 <span class="font-mono text-white">${s.maSqueeze}%</span>，季線乖離 <span class="font-mono text-white">${s.bias60 > 0 ? '+' : ''}${s.bias60}%</span>。</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+          <div class="font-bold text-rose-300 mb-1">3. 價量與相對大盤強度</div>
+          <div class="text-slate-300">今日量比 <span class="font-mono text-white">${s.volRatio}x</span>（20日均量 ${s.avgVol20} 張），近 20 日相對大盤 RS 為 <span class="font-mono text-white">${s.rs20 > 0 ? '+' : ''}${s.rs20}%</span>。</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+          <div class="font-bold text-emerald-300 mb-1">4. 法人籌碼與防守策略</div>
+          <div class="text-slate-300">投信連買 <span class="font-mono text-white">${s.trustDays}</span> 天，近 5 日法人佔比 <span class="font-mono text-white">${s.instRatio}%</span>。操作請以 <span class="font-mono text-rose-400 font-bold">${s.defensePrice}</span> 為停損防守參考。</div>
+        </div>
+      `;
+      document.getElementById('diagModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('diagModal').classList.add('hidden');
     }
 
     init();
