@@ -591,21 +591,18 @@ def calc_retest_prices(price, ma5, ma10, ma20, ma60, prev_high20, swing_high_20,
     if breakout_low > 0:
         candidates.append((breakout_low, "突破日低點"))
 
-    # 第一強勢回測價：低於現價 0.5% 以上之最近支撐
     below1 = sorted([c for c in candidates if 0 < c[0] < price * 0.995], key=lambda x: x[0], reverse=True)
     if below1:
         r1_val, r1_lbl = round(below1[0][0], 2), below1[0][1]
     else:
         r1_val, r1_lbl = round(max(price - atr14 * 0.8, 0.01), 2), "短線ATR"
 
-    # 第二波段回測價：至少比 r1 再低 3% 之關鍵支撐
     below2 = sorted([c for c in candidates if 0 < c[0] < r1_val * 0.97], key=lambda x: x[0], reverse=True)
     if below2:
         r2_val, r2_lbl = round(below2[0][0], 2), below2[0][1]
     else:
         r2_val, r2_lbl = round(max(min(atr_sup2, r1_val * 0.95), 0.01), 2), "波段ATR"
 
-    # 上方壓力／目標推算
     up_cands = [
         (high60, "60日前高"),
         (swing_high_20 + s_range * 0.382, "等幅0.382"),
@@ -618,7 +615,6 @@ def calc_retest_prices(price, ma5, ma10, ma20, ma60, prev_high20, swing_high_20,
     else:
         tgt_val, tgt_lbl = round(price + atr14 * 2.5, 2), "2.5倍ATR"
 
-    # 以「第一回測價買進」推算參考風報比
     stop_ref = defense if (0 < defense < r1_val) else r2_val
     risk = max(r1_val - stop_ref, 0.01)
     rr = round(max(0.0, (tgt_val - r1_val) / risk), 2)
@@ -653,7 +649,6 @@ def main():
     meta = info_df.set_index("ticker").to_dict("index")
     tickers = list(meta.keys())
 
-    # 大盤位階：優先抓取台股加權指數 ^TWII，失敗則自動備援 0050.TW
     bench_name = "加權指數"
     ref = yf.Ticker("^TWII").history(period="6mo")
     if ref.empty or len(ref) < 25:
@@ -679,7 +674,7 @@ def main():
     batch_size = 150
     for i in range(0, len(tickers), batch_size):
         batch = tickers[i:i+batch_size]
-        print(f"4. 批次下載價量與計算 v5.0 指標 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
+        print(f"4. 批次下載價量與計算 v5.1 指標 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
         try:
             data = yf.download(batch, period="6mo", group_by="ticker", threads=True, progress=False)
         except Exception as e:
@@ -708,7 +703,6 @@ def main():
                 prev_price = float(close.iloc[-2])
                 turnover_yi = round((price * float(df["Volume"].iloc[-1])) / 1e8, 2)
 
-                # 基本留存門檻：20日均量>=500張 或 符合嚴格門檻 或 處置股
                 liq_strict = bool(avg_vol5 >= 1000 or turnover_yi >= 1.0)
                 if pd.isna(avg_vol20) or (avg_vol20 < 500 and not liq_strict and not is_punish):
                     continue
@@ -730,11 +724,9 @@ def main():
                 bias5 = round(((price - ma5) / ma5) * 100.0, 1) if ma5 > 0 else 0.0
                 bias60 = round(((price - ma60) / ma60) * 100.0, 1) if ma60 > 0 else 0.0
 
-                # 四線現況糾結度
                 mas4 = [ma5, ma10, ma20, ma60]
                 ma_squeeze = round(((max(mas4) - min(mas4)) / min(mas4)) * 100.0, 1) if min(mas4) > 0 else 99.0
 
-                # 突破前 5~10 日 5/10/20MA 糾結度 (< 3%)
                 ma3_df = pd.concat([ma5_s, ma10_s, ma20_s], axis=1)
                 ma3_min = ma3_df.min(axis=1)
                 ma3_sq_s = ((ma3_df.max(axis=1) - ma3_min) / ma3_min.replace(0, pd.NA)) * 100.0
@@ -742,7 +734,6 @@ def main():
                 pre_sq_min = round(float(prior_sq10.min()), 1) if not prior_sq10.empty else 99.0
                 pre_sq_days = int((prior_sq10 < 3.0).sum()) if not prior_sq10.empty else 0
 
-                # 20日 / 60日波段高低點與 ATR(14)
                 prev_high20 = float(df["High"].iloc[-21:-1].max())
                 swing_high_20 = float(df["High"].tail(20).max())
                 swing_low_20 = float(df["Low"].tail(20).min())
@@ -756,7 +747,7 @@ def main():
                 if pd.isna(atr14) or atr14 <= 0:
                     atr14 = max(price * 0.03, 0.1)
 
-                # --- v5.0 條件 1：量價背離（爆量不漲）---
+                # --- v5.1 調整：K 線實體門檻放寬為 > 0.55 (55%) ---
                 candle_range = high_price - low_price
                 body = price - open_price
                 body_abs = abs(body)
@@ -767,13 +758,12 @@ def main():
                 else:
                     body_ratio = round(body / candle_range, 2)
                     upper_shadow = high_price - max(open_price, price)
-                    cond1_candle = bool((body_ratio > 0.6) or (body > 0 and upper_shadow < body / 3.0))
+                    cond1_candle = bool((body_ratio > 0.55) or (body > 0 and upper_shadow < body / 3.0))
 
                 vol_max20 = float(vol_lots.tail(20).max())
                 is_vol_high20 = bool(vol_lots.iloc[-1] >= vol_max20 * 0.999 and avg_vol20 > 0)
                 is_blowoff_div = bool(is_vol_high20 and (price < open_price or body_ratio < 0.35 or upper_shadow > body_abs))
 
-                # --- v5.0 條件 1-3：量縮回測確認（突破後 1~3 天量縮不跌破突破日低點）---
                 retest_confirmed = False
                 breakout_low = 0.0
                 breakout_days_ago = 0
@@ -799,14 +789,12 @@ def main():
                             breakout_days_ago = k
                             break
 
-                # --- v5.0 條件 2：過濾假突破四大實戰條件 ---
                 is_breakout_today = bool((price > prev_high20 or (price > ma60 and prev_price <= prev_ma60)) and vol_ratio5 >= 1.5)
                 cond2_bias = bool(chg_pct > 3.0 and bias5 < 6.0)
                 cond3_squeeze = bool(pre_sq_min < 3.0 and price > max(ma5, ma10, ma20, ma60))
                 cond4_market = bool(chg_pct > bench_chg and bench_above_ma20)
                 anti_fake_score = int(cond1_candle) + int(cond2_bias) + int(cond3_squeeze) + int(cond4_market)
 
-                # --- v5.0 條件 3：MACD(12,26,9) 量價背離 ---
                 ema12 = close.ewm(span=12, adjust=False).mean()
                 ema26 = close.ewm(span=26, adjust=False).mean()
                 dif_s = ema12 - ema26
@@ -845,7 +833,7 @@ def main():
                 maj_info = major_map.get(code, {"p400": 0.0, "p1000": 0.0, "diff": 0.0})
                 mrg_info = margin_map.get(code, {"marginUse": 0.0, "shortRatio": 0.0, "marginChg": 0, "marginBal": 0, "shortBal": 0})
 
-                # 買賣點訊號與防守價優先序
+                # --- v5.1 調整：拆分為「上影/收黑假突破」與「突破過熱勿追」 ---
                 signal, defense = "觀察中", round(ma60, 2)
                 if is_blowoff_div:
                     signal, defense = "🚫 爆量不漲警示", round(ma20, 2)
@@ -855,8 +843,10 @@ def main():
                     signal, defense = "🟢 4關真突破買點", round(max(ma20, low_price), 2)
                 elif price > ma60 and prev_price <= prev_ma60 and vol_ratio5 >= 1.5 and cond1_candle:
                     signal, defense = "🟢 帶量破季線買點", round(ma60, 2)
-                elif is_breakout_today and (not cond1_candle or bias5 >= 6.0):
-                    signal, defense = "⚠️ 假突破警戒", round(ma20, 2)
+                elif is_breakout_today and not cond1_candle:
+                    signal, defense = "⚠️ 上影/收黑假突破", round(ma20, 2)
+                elif is_breakout_today and bias5 >= 6.0:
+                    signal, defense = "🟠 突破過熱勿追", round(ma20, 2)
                 elif macd_info["divType"] == "頂背離(量價)":
                     signal, defense = "🔴 MACD量價頂背離", round(ma20, 2)
                 elif macd_info["divType"] == "底背離":
@@ -870,14 +860,12 @@ def main():
                 elif price < ma60 and prev_price >= prev_ma60:
                     signal, defense = "⚠️ 破季線退場", round(ma60, 2)
 
-                # --- v5.0 條件 4：預測回測價格區間 ---
                 retest_info = calc_retest_prices(
                     price, ma5, ma10, ma20, ma60,
                     prev_high20, swing_high_20, swing_low_20, high60,
                     atr14, breakout_low, defense
                 )
 
-                # 近 35 日走勢：[日期, 收盤, 20MA, 60MA, 成交量張, MACD柱]
                 sub = df.tail(35)
                 sub_ma20 = ma20_s.tail(35)
                 sub_ma60 = ma60_s.tail(35)
