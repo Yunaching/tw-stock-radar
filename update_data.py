@@ -508,7 +508,7 @@ def calc_streak(hist_list):
     return days
 
 def detect_macd_divergence(df, dif_s, dea_s, osc_s, vol_lots):
-    """計算標準 MACD(12,26,9) 狀態與頂/底/量價背離"""
+    """計算標準 MACD(12,26,9) 狀態與頂/底/量價背離（兩波高低點限制間隔 5～25 個交易日）"""
     n = len(df)
     dif_now_val = float(dif_s.iloc[-1])
     dea_now_val = float(dea_s.iloc[-1])
@@ -530,10 +530,12 @@ def detect_macd_divergence(df, dif_s, dea_s, osc_s, vol_lots):
         osc_arr = osc_s.to_numpy()
         vol_arr = vol_lots.to_numpy()
 
-        # 頂背離：比較近 10 日高點 vs 前 25 日(第 -35 ~ -10 日)高點
+        # 頂背離：比較近 10 日高點 vs 前 25 日(第 -35 ~ -11 日)高點，且兩波高點間隔 5～25 個交易日
         p_now_idx = n - 10 + int(high_arr[n-10:n].argmax())
         p_prev_idx = n - 35 + int(high_arr[n-35:n-10].argmax())
-        if (high_arr[p_now_idx] > high_arr[p_prev_idx] * 1.005 and
+        p_gap = p_now_idx - p_prev_idx
+        if (5 <= p_gap <= 25 and
+            high_arr[p_now_idx] > high_arr[p_prev_idx] * 1.005 and
             dif_arr[p_prev_idx] > 0 and
             (dif_arr[p_now_idx] < dif_arr[p_prev_idx] * 0.92 or osc_arr[p_now_idx] < osc_arr[p_prev_idx] * 0.80) and
             osc_now_val <= osc_arr[p_now_idx]):
@@ -541,10 +543,12 @@ def detect_macd_divergence(df, dif_s, dea_s, osc_s, vol_lots):
             v_prev = vol_arr[max(0, p_prev_idx-2):p_prev_idx+1].mean()
             div_type = "頂背離(量價)" if (v_prev > 0 and v_now < v_prev * 0.85) else "頂背離"
         else:
-            # 底背離：比較近 10 日低點 vs 前 25 日低點
+            # 底背離：比較近 10 日低點 vs 前 25 日低點，且兩波低點間隔 5～25 個交易日
             l_now_idx = n - 10 + int(low_arr[n-10:n].argmin())
             l_prev_idx = n - 35 + int(low_arr[n-35:n-10].argmin())
-            if (low_arr[l_now_idx] < low_arr[l_prev_idx] * 0.995 and
+            l_gap = l_now_idx - l_prev_idx
+            if (5 <= l_gap <= 25 and
+                low_arr[l_now_idx] < low_arr[l_prev_idx] * 0.995 and
                 dif_arr[l_prev_idx] < 0 and
                 dif_arr[l_now_idx] > dif_arr[l_prev_idx] + abs(dif_arr[l_prev_idx]) * 0.08 and
                 osc_now_val > osc_prev_val):
@@ -674,7 +678,7 @@ def main():
     batch_size = 150
     for i in range(0, len(tickers), batch_size):
         batch = tickers[i:i+batch_size]
-        print(f"4. 批次下載價量與計算 v5.1 指標 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
+        print(f"4. 批次下載價量與計算 v5.2 指標 [{i+1} ~ {min(i+batch_size, len(tickers))}/{len(tickers)}]...")
         try:
             data = yf.download(batch, period="6mo", group_by="ticker", threads=True, progress=False)
         except Exception as e:
@@ -747,7 +751,7 @@ def main():
                 if pd.isna(atr14) or atr14 <= 0:
                     atr14 = max(price * 0.03, 0.1)
 
-                # --- v5.1 調整：K 線實體門檻放寬為 > 0.55 (55%) ---
+                # --- K 線實體門檻：> 0.55 (55%) ---
                 candle_range = high_price - low_price
                 body = price - open_price
                 body_abs = abs(body)
@@ -833,7 +837,7 @@ def main():
                 maj_info = major_map.get(code, {"p400": 0.0, "p1000": 0.0, "diff": 0.0})
                 mrg_info = margin_map.get(code, {"marginUse": 0.0, "shortRatio": 0.0, "marginChg": 0, "marginBal": 0, "shortBal": 0})
 
-                # --- v5.1 調整：拆分為「上影/收黑假突破」與「突破過熱勿追」 ---
+                # --- 買賣點訊號：拆分為「上影/收黑假突破」與「突破過熱勿追」 ---
                 signal, defense = "觀察中", round(ma60, 2)
                 if is_blowoff_div:
                     signal, defense = "🚫 爆量不漲警示", round(ma20, 2)
