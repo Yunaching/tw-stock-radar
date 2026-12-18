@@ -295,7 +295,6 @@ def fetch_latest_fin_openapi(prev_fin_q):
         op_col = find_col_any(row, [["營業利益"]])
         op = to_float_or_none(row.get(op_col)) if op_col else None
         eps_col = find_col_any(row, [["基本每股盈餘"], ["每股盈餘"]])
-        # 關鍵修復：找不到欄位時保持 None，絕不硬填 0.0 誤觸 PB 模式
         cum_eps = to_float_or_none(row.get(eps_col)) if eps_col else None
 
         gm = round((gp / rev) * 100.0, 1) if (rev and rev > 0 and gp is not None) else None
@@ -349,7 +348,6 @@ def get_row_val(df, candidates):
     return None
 
 def latest_valid_margin(series_list):
-    """取最新一筆非 None 的毛利率/營益率，避免最新季缺欄時把前幾季一起丟掉"""
     idx = -1
     for i in range(len(series_list) - 1, -1, -1):
         if series_list[i] is not None:
@@ -457,7 +455,6 @@ def fetch_one_stock_fund(tk, code, target_q, today_str):
     return code, res, ok
 
 def merge_fund_entry(old, new_res):
-    """關鍵修復：保留舊快取的有效欄位，避免單次 Yahoo 限流把原本資料洗掉"""
     if not isinstance(old, dict):
         return new_res
     merged = dict(old)
@@ -478,13 +475,10 @@ def enrich_fund_cache(prev_cache, candidate_list, target_q, today_str, max_fetch
         code, tk = item["code"], item["tk"]
         old = cache.get(code)
         if not old:
-            # 最優先：從未抓過的新股
             to_fetch.append((2000 + item["priority"], code, tk))
         elif old.get("q") != target_q and old.get("triedOn") != today_str:
-            # 次優先：跨季需要更新（今日還沒試過）
             to_fetch.append((1000 + item["priority"], code, tk))
         elif not old.get("epsQ") and old.get("triedOn") != today_str:
-            # 最後才補重試先前抓不到 EPS 的標的，避免佔滿配額
             to_fetch.append((item["priority"], code, tk))
 
     to_fetch.sort(key=lambda x: x[0], reverse=True)
@@ -564,7 +558,6 @@ def fetch_tdcc_major_holders(old_data, prev_stocks, prev_tdcc_meta):
     except Exception as e:
         print(f"TDCC 集保大戶讀取失敗: {e}")
 
-    # 失敗時沿用舊版 data.json，避免週變歸零
     if prev_stocks:
         for code, ps in prev_stocks.items():
             if ps.get("major400Pct", 0) > 0:
@@ -983,7 +976,6 @@ def build_valuation_block(s, val_info, fin_info, cached_f, sec_pe, sec_pb, mkt_p
         eps_ann_a = round(fin_info["cumEps"] * (4.0 / fin_info["quarter"]), 2)
     if eps_ttm is None and eps_ann_a is not None:
         eps_ttm, eps_src = eps_ann_a, "季報年化"
-    # 若證交所已有有效 PE，則反推隱含 EPS，避免獲利股誤跳進 PB 模式
     if eps_ttm is None and pe > 0 and price > 0:
         eps_ttm, eps_src = round(price / pe, 2), "由PE反推"
 
