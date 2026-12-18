@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台股產業循環與選股戰情室 v6.0</title>
+  <title>台股產業循環與選股戰情室 v6.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-3 md:p-5 font-sans">
@@ -15,7 +15,7 @@
         <h1 class="text-xl md:text-2xl font-bold text-white flex flex-wrap items-center gap-2">
           <span class="w-2.5 h-6 bg-rose-500 rounded-full inline-block"></span>
           台股產業循環與選股戰情室
-          <span class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">v6.0 交易執行＆估值版</span>
+          <span class="text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">v6.1 穩定修復版</span>
           <span id="benchBadge" class="text-xs px-2.5 py-0.5 rounded-full border bg-slate-900 border-slate-700 text-slate-300">大盤載入中...</span>
           <span id="intradayBadge" class="hidden text-xs px-2 py-0.5 rounded-full border bg-amber-500/15 border-amber-500/40 text-amber-300"></span>
         </h1>
@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <!-- 精簡第一屏：一鍵策略快選 + 關鍵指標條 + 進階條件抽屜開關 -->
+    <!-- 精簡第一屏：一鍵策略快選 + 進階條件抽屜開關 + 單排 KPI -->
     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -73,9 +73,8 @@
         </div>
       </div>
 
-      <!-- 進階自訂條件抽屜（預設收合，讓選股清單直接在第一屏呈現） -->
+      <!-- 進階自訂條件抽屜（預設收合） -->
       <div id="advFilterDrawer" class="hidden pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <!-- 1. 技術與防假突破 -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
           <div class="text-xs font-bold text-white flex justify-between"><span>1. 技術與防假突破</span><span class="text-slate-500 font-normal">4關</span></div>
           <select id="fMaPattern" onchange="renderAll()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white">
@@ -100,7 +99,6 @@
           </label>
         </div>
 
-        <!-- 2. 精準量價關係 -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
           <div class="text-xs font-bold text-white flex justify-between"><span>2. 精準量價</span><span class="text-slate-500 font-normal">去虛胖</span></div>
           <div>
@@ -117,11 +115,10 @@
           </label>
           <label class="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
             <input type="checkbox" id="fRsStrong" onchange="renderAll()" class="accent-amber-400" />
-            <span>跑贏大盤 (20日RS > 0)</span>
+            <span>跑贏大盤 (20日RS &gt; 0)</span>
           </label>
         </div>
 
-        <!-- 3. 法人籌碼 -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
           <div class="text-xs font-bold text-white flex justify-between"><span>3. 法人籌碼</span><span class="text-slate-500 font-normal">土洋</span></div>
           <div>
@@ -138,7 +135,6 @@
           </label>
         </div>
 
-        <!-- 4. 大戶 / 資券 / MACD -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1.5">
           <div class="text-xs font-bold text-white flex justify-between"><span>4. 大戶資券＆MACD</span><span class="text-slate-500 font-normal">5~25日</span></div>
           <select id="fMacdFilter" onchange="renderAll()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white">
@@ -168,7 +164,6 @@
           </label>
         </div>
 
-        <!-- 5. 基本面與估值 -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
           <div class="text-xs font-bold text-white flex justify-between"><span>5. 基本面與估值</span><span class="text-slate-500 font-normal">財報</span></div>
           <select id="fStage" onchange="renderAll()" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white">
@@ -249,7 +244,7 @@
       </div>
     </div>
 
-    <!-- 主畫面核心：精簡 9 欄即時選股清單（第一屏直接呈現） -->
+    <!-- 主畫面核心：精簡 9 欄即時選股清單 -->
     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-2.5">
         <div class="flex items-center gap-2">
@@ -291,7 +286,7 @@
   <div id="diagModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 md:p-4" onclick="if(event.target===this) closeModal()">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-6xl w-full p-4 md:p-5 space-y-3 shadow-2xl max-h-[95vh] overflow-y-auto">
 
-      <!-- 1. 頂部：標題、評級徽章、4 關具體燈號與白話總結 -->
+      <!-- 頂部：標題、評級徽章、4 關具體燈號與白話總結 -->
       <div class="border-b border-slate-800 pb-3 space-y-2">
         <div class="flex justify-between items-start gap-2">
           <div class="flex flex-wrap items-center gap-2">
@@ -301,13 +296,11 @@
           </div>
           <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl px-2 leading-none">✕</button>
         </div>
-        <!-- 4 關視覺化體檢燈號 -->
         <div id="mCheckPills" class="flex flex-wrap gap-1.5 text-[11px]"></div>
-        <!-- 自動白話診斷 -->
         <div id="mSummaryLine" class="text-xs text-slate-200 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 leading-relaxed"></div>
       </div>
 
-      <!-- 主體：桌面版雙欄並排（左 7 欄 ≈ 58% / 右 5 欄 ≈ 42%） -->
+      <!-- 主體：桌面版雙欄並排 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
         <!-- 左側 (60%)：近 35 日完整 K 棒走勢 ＋ 成交量與 MACD 副圖 -->
@@ -335,26 +328,18 @@
           </div>
           <svg id="mSubChartSvg" viewBox="0 0 600 115" class="w-full h-auto"></svg>
 
-          <!-- 精簡籌碼明細條 -->
           <div id="mChipBar" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5 border-t border-slate-900 text-[11px]"></div>
         </div>
 
         <!-- 右側 (40%)：上卡片（交易計畫＆部位計算） ＋ 下卡片（基本面＆估值） -->
         <div class="lg:col-span-5 space-y-3">
-
-          <!-- 上半部：交易計畫與風報比試算器 -->
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
             <div class="flex justify-between items-center">
               <h4 class="text-sm font-bold text-amber-300">🎯 交易計畫與部位試算器</h4>
               <span id="mRiskBadge" class="text-[11px] font-mono px-2 py-0.5 rounded border">--</span>
             </div>
-
             <div id="mRiskWarning" class="hidden text-[11px] font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2.5 py-1.5"></div>
-
-            <!-- 激進 / 穩健 / 停損 3 欄 -->
             <div id="mPlanGrid" class="grid grid-cols-3 gap-2 text-center text-xs"></div>
-
-            <!-- 簡易部位計算機 -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-2 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="text-slate-400 text-[11px]">單筆最大虧損 (元)</label>
@@ -372,7 +357,6 @@
             </div>
           </div>
 
-          <!-- 下半部：基本面體檢與估值卡 -->
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
             <div class="flex justify-between items-center gap-2">
               <h4 class="text-sm font-bold text-sky-300 flex items-center gap-1.5">
@@ -381,8 +365,6 @@
               </h4>
               <span id="mFinQTag" class="text-[10px] text-slate-400 font-mono bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded" title="財報每季 5/15、8/14、11/14、3/31 更新；月營收每月 10 號前更新">財報基準：--</span>
             </div>
-
-            <!-- 1. 近四季 EPS 合計 & 單季趨勢迷你柱狀圖 -->
             <div class="grid grid-cols-12 gap-2 items-end bg-slate-900/70 border border-slate-800 rounded-lg p-2.5">
               <div class="col-span-5">
                 <div class="text-[10px] text-slate-400">近四季 EPS 合計</div>
@@ -391,14 +373,8 @@
               </div>
               <div id="mEpsBars" class="col-span-7 flex items-end justify-end gap-2 h-12"></div>
             </div>
-
-            <!-- 2. 毛利率 & 營益率變化 -->
             <div id="mMarginGrid" class="grid grid-cols-2 gap-2 text-[11px]"></div>
-
-            <!-- 3. PE / PB 與歷史位階橫條 -->
             <div id="mValRiver" class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-1.5"></div>
-
-            <!-- 4. 模型客觀推估目標價（保守/合理 & 樂觀） -->
             <div class="space-y-1">
               <div id="mTargetGrid" class="grid grid-cols-2 gap-2 text-xs"></div>
               <div class="text-[10px] text-slate-500 leading-snug">
@@ -406,7 +382,6 @@
               </div>
             </div>
           </div>
-
         </div>
       </div>
     </div>
@@ -432,6 +407,7 @@
       if (savedLoss) document.getElementById('posMaxLoss').value = savedLoss;
       try {
         const res = await fetch('./data.json?t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         document.getElementById('updatedAt').textContent = json.updatedAt || '未知';
         document.getElementById('revMonth').textContent = json.revMonth ? `${json.revMonth} (${json.revCount || 0}家)` : '最新月份';
@@ -441,10 +417,240 @@
 
         if (json.volScaleFactor && json.volScaleFactor > 1.0) {
           const ib = document.getElementById('intradayBadge');
-          ib.textContent = `盤中量預估 ×${json.volScaleFactor}`; ib.classList.remove('hidden'); }  benchMeta = { name: json.benchName \vert{}\vert{} '加權指數', price: json.benchPrice \vert{}\vert{} 0, chg: json.benchChg \vert{}\vert{} 0, ma20: json.benchMa20 \vert{}\vert{} 0, above20: json.benchAbove20 !== false }; const bb = document.getElementById('benchBadge'); if (benchMeta.above20) { bb.className = 'text-xs px-2.5 py-0.5 rounded-full border bg-emerald-500/15 border-emerald-500/40 text-emerald-300'; bb.textContent = `${benchMeta.name} ${benchMeta.chg > 0 ? '+' : ''}${benchMeta.chg}%｜站上月線`;
+          ib.textContent = `盤中量預估 ×${json.volScaleFactor}`;
+          ib.classList.remove('hidden');
+        }
+
+        benchMeta = {
+          name: json.benchName || '加權指數',
+          price: json.benchPrice || 0,
+          chg: json.benchChg || 0,
+          ma20: json.benchMa20 || 0,
+          above20: json.benchAbove20 !== false
+        };
+        const bb = document.getElementById('benchBadge');
+        if (benchMeta.above20) {
+          bb.className = 'text-xs px-2.5 py-0.5 rounded-full border bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+          bb.textContent = `${benchMeta.name} ${benchMeta.chg > 0 ? '+' : ''}${benchMeta.chg}%｜站上月線`;
         } else {
           bb.className = 'text-xs px-2.5 py-0.5 rounded-full border bg-rose-500/15 border-rose-500/40 text-rose-300';
-          bb.textContent = `${benchMeta.name}${benchMeta.chg > 0 ? '+' : ''}${benchMeta.chg}\%｜跌破月線`; }  rawStocks = (json.stocks \vert{}\vert{} []).map(s => ({ ...s, distRetest: (s.retest1 && s.price > 0) ? ((s.retest1 - s.price) / s.price) * 100 : -99 })); rawSectors = json.sectors \vert{}\vert{} []; renderAll(); } catch (e) { document.getElementById('updatedAt').textContent = '尚未產生 data.json（請先至 GitHub Actions 執行一次）'; } }  function toggleDrawer(id, arrowId) { const el = document.getElementById(id); const isHidden = el.classList.toggle('hidden'); document.getElementById(arrowId).textContent = isHidden ? '▾' : '▴'; }  function fmtLots(n) { const v = Number(n \vert{}\vert{} 0); return (v > 0 ? '+' : '') + v.toLocaleString() + '張'; }  function fmtPct(v, nd = 1) { if (v === null \vert{}\vert{} v === undefined \vert{}\vert{} isNaN(v)) return '--'; return `${v > 0 ? '+' : ''}${Number(v).toFixed(nd)}\%`; }  function setRadarMode(mode) { radarMode = mode; const fBtn = document.getElementById('modeFundBtn'); const cBtn = document.getElementById('modeCapBtn'); if (mode === 'fundamental') { fBtn.className = 'px-2 py-1 rounded bg-rose-500 text-white font-semibold'; cBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white'; document.getElementById('radarTitle').textContent = '實體產業循環四象限雷達（月營收大數據）'; document.getElementById('radarSub').textContent = 'X軸：單月營收 YoY(\%)｜Y軸：動能(單月−累計)｜氣泡大小：營收雙增比'; } else { cBtn.className = 'px-2 py-1 rounded bg-cyan-500 text-slate-950 font-semibold'; fBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white'; document.getElementById('radarTitle').textContent = '資金動能循環四象限雷達（技術與籌碼）'; document.getElementById('radarSub').textContent = 'X軸：站上季線比例(\%)｜Y軸：5日土洋集中度(\%)｜氣泡大小：活躍家數'; } renderAll(); }  function syncLabels() { document.getElementById('lblAntiFake').textContent = document.getElementById('fAntiFakeMin').value + '/4'; const bias = document.getElementById('fBiasMax').value; document.getElementById('lblBias').textContent = (bias > 0 ? '+' : '') + bias + '\%'; document.getElementById('lblVol5').textContent = Number(document.getElementById('fVol5Min').value).toFixed(1) + 'x'; document.getElementById('lblForeign').textContent = document.getElementById('fForeignMin').value + ' 天'; document.getElementById('lblTrust').textContent = document.getElementById('fTrustMin').value + ' 天'; document.getElementById('lblMajor').textContent = document.getElementById('fMajorMin').value + '\%'; document.getElementById('lblMarginMax').textContent = document.getElementById('fMarginMax').value + '\%'; document.getElementById('lblShortMin').textContent = document.getElementById('fShortMin').value + '\%'; const yoy = document.getElementById('fYoyMin').value; document.getElementById('lblYoy').textContent = (yoy > 0 ? '+' : '') + yoy + '\%'; }  function countActiveFilters() { let c = 0; if (document.getElementById('fMaPattern').value !== 'ALL') c++; if (Number(document.getElementById('fAntiFakeMin').value) > 0) c++; if (Number(document.getElementById('fBiasMax').value) < 40) c++; if (document.getElementById('fPunishOnly').checked) c++; if (Number(document.getElementById('fVol5Min').value) > 0) c++; if (document.getElementById('fExcludeBlowoff').checked) c++; if (document.getElementById('fRetestOnly').checked) c++; if (document.getElementById('fRsStrong').checked) c++; if (Number(document.getElementById('fForeignMin').value) > 0) c++; if (Number(document.getElementById('fTrustMin').value) > 0) c++; if (document.getElementById('fDualInst').checked) c++; if (document.getElementById('fMacdFilter').value !== 'ALL') c++; if (Number(document.getElementById('fMajorMin').value) > 0) c++; if (Number(document.getElementById('fMarginMax').value) < 100) c++; if (Number(document.getElementById('fShortMin').value) > 0) c++; if (document.getElementById('fMajorUp').checked) c++; if (document.getElementById('fStage').value !== 'ALL') c++; if (Number(document.getElementById('fYoyMin').value) > -30) c++; if (document.getElementById('fTriUpOnly').checked) c++; if (document.getElementById('fUndervalOnly').checked) c++; return c; }  function applyPreset(type) { resetFilters(false); if (type === 'antiFake') { document.getElementById('liqStrictFilter').checked = true; document.getElementById('fExcludeBlowoff').checked = true; document.getElementById('fAntiFakeMin').value = 3; document.getElementById('fVol5Min').value = 1.5; sortKey = 'antiFakeScore'; sortAsc = false; } else if (type === 'retestConfirm') { document.getElementById('fRetestOnly').checked = true; document.getElementById('fExcludeBlowoff').checked = true; sortKey = 'riskReward'; sortAsc = false; } else if (type === 'macdBottom') { document.getElementById('fMacdFilter').value = '底背離'; sortKey = 'major400Diff'; sortAsc = false; } else if (type === 'expansion') { document.getElementById('fStage').value = '擴張期'; document.getElementById('fMaPattern').value = '標準多頭排列'; document.getElementById('fDualInst').checked = true; document.getElementById('fMajorMin').value = 40; sortKey = 'revYoY'; sortAsc = false; } else if (type === 'triUpValue') { document.getElementById('fTriUpOnly').checked = true; document.getElementById('fUndervalOnly').checked = true; document.getElementById('fExcludeBlowoff').checked = true; sortKey = 'fairUpside'; sortAsc = false; } syncLabels(); renderAll(); }  function resetFilters(doRender = true) { selectedSector = null; document.getElementById('clearSectorBtn').classList.add('hidden'); document.getElementById('activeSectorBadge').classList.add('hidden'); document.getElementById('liqStrictFilter').checked = false; document.getElementById('fMaPattern').value = 'ALL'; document.getElementById('fAntiFakeMin').value = 0; document.getElementById('fBiasMax').value = 40; document.getElementById('fPunishOnly').checked = false; document.getElementById('fVol5Min').value = 0; document.getElementById('fExcludeBlowoff').checked = false; document.getElementById('fRetestOnly').checked = false; document.getElementById('fRsStrong').checked = false; document.getElementById('fForeignMin').value = 0; document.getElementById('fTrustMin').value = 0; document.getElementById('fDualInst').checked = false; document.getElementById('fMacdFilter').value = 'ALL'; document.getElementById('fMajorMin').value = 0; document.getElementById('fMarginMax').value = 100; document.getElementById('fShortMin').value = 0; document.getElementById('fMajorUp').checked = false; document.getElementById('fStage').value = 'ALL'; document.getElementById('fYoyMin').value = -30; document.getElementById('fTriUpOnly').checked = false; document.getElementById('fUndervalOnly').checked = false; document.getElementById('searchInput').value = ''; showAllRows = false; syncLabels(); if (doRender) renderAll(); }  function selectSector(sec) { selectedSector = (selectedSector === sec) ? null : sec; const btn = document.getElementById('clearSectorBtn'); const badge = document.getElementById('activeSectorBadge'); if (selectedSector) { btn.classList.remove('hidden'); badge.textContent = selectedSector; badge.classList.remove('hidden'); } else { btn.classList.add('hidden'); badge.classList.add('hidden'); } showAllRows = false; renderAll(); }  function sortBy(key) { if (sortKey === key) sortAsc = !sortAsc; else { sortKey = key; sortAsc = false; } renderAll(); }  function stageColor(stage) { if (stage === '擴張期') return 'text-rose-400 bg-rose-500/15 border-rose-500/30'; if (stage === '復甦期') return 'text-amber-300 bg-amber-500/15 border-amber-500/30'; if (stage === '趨緩期') return 'text-sky-300 bg-sky-500/15 border-sky-500/30'; return 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'; }  function renderAll() { const afc = countActiveFilters(); const afcEl = document.getElementById('activeFilterCount'); afcEl.textContent = afc; afcEl.classList.toggle('hidden', afc === 0);  const useLiq = document.getElementById('liqFilter').checked; const useStrict = document.getElementById('liqStrictFilter').checked; const min5 = document.getElementById('minSectorFilter').checked; const maPat = document.getElementById('fMaPattern').value; const antiFakeMin = Number(document.getElementById('fAntiFakeMin').value); const biasMax = Number(document.getElementById('fBiasMax').value); const punishOnly = document.getElementById('fPunishOnly').checked; const vol5Min = Number(document.getElementById('fVol5Min').value); const exclBlow = document.getElementById('fExcludeBlowoff').checked; const retestOnly = document.getElementById('fRetestOnly').checked; const rsStrong = document.getElementById('fRsStrong').checked; const foreignMin = Number(document.getElementById('fForeignMin').value); const trustMin = Number(document.getElementById('fTrustMin').value); const dualOnly = document.getElementById('fDualInst').checked; const macdF = document.getElementById('fMacdFilter').value; const majorMin = Number(document.getElementById('fMajorMin').value); const marginMax = Number(document.getElementById('fMarginMax').value); const shortMin = Number(document.getElementById('fShortMin').value); const majorUpOnly = document.getElementById('fMajorUp').checked; const stageVal = document.getElementById('fStage').value; const yoyMin = Number(document.getElementById('fYoyMin').value); const triUpOnly = document.getElementById('fTriUpOnly').checked; const undervalOnly = document.getElementById('fUndervalOnly').checked; const q = document.getElementById('searchInput').value.trim().toLowerCase();  const liqBase = rawStocks.filter(s => { if (s.isPunish) return true; if (useStrict && !s.liqStrict) return false; if (useLiq && s.avgVol20 < 500) return false; return true; });  document.getElementById('kpiTotal').textContent = `/ ${liqBase.length}`;
+          bb.textContent = `${benchMeta.name} ${benchMeta.chg > 0 ? '+' : ''}${benchMeta.chg}%｜跌破月線`;
+        }
+
+        rawStocks = (json.stocks || []).map(s => ({
+          ...s,
+          distRetest: (s.retest1 && s.price > 0) ? ((s.retest1 - s.price) / s.price) * 100 : -99
+        }));
+        rawSectors = json.sectors || [];
+        renderAll();
+      } catch (e) {
+        document.getElementById('updatedAt').textContent = `讀取 data.json 失敗（${e.message || '請先至 GitHub Actions 執行一次'}）`;
+      }
+    }
+
+    function toggleDrawer(id, arrowId) {
+      const el = document.getElementById(id);
+      const isHidden = el.classList.toggle('hidden');
+      document.getElementById(arrowId).textContent = isHidden ? '▾' : '▴';
+    }
+
+    function fmtLots(n) {
+      const v = Number(n || 0);
+      return (v > 0 ? '+' : '') + v.toLocaleString() + '張';
+    }
+
+    function fmtPct(v, nd = 1) {
+      if (v === null || v === undefined || isNaN(v)) return '--';
+      return `${v > 0 ? '+' : ''}${Number(v).toFixed(nd)}%`;
+    }
+
+    function setRadarMode(mode) {
+      radarMode = mode;
+      const fBtn = document.getElementById('modeFundBtn');
+      const cBtn = document.getElementById('modeCapBtn');
+      if (mode === 'fundamental') {
+        fBtn.className = 'px-2 py-1 rounded bg-rose-500 text-white font-semibold';
+        cBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white';
+        document.getElementById('radarTitle').textContent = '實體產業循環四象限雷達（月營收大數據）';
+        document.getElementById('radarSub').textContent = 'X軸：單月營收 YoY(%)｜Y軸：動能(單月−累計)｜氣泡大小：營收雙增比';
+      } else {
+        cBtn.className = 'px-2 py-1 rounded bg-cyan-500 text-slate-950 font-semibold';
+        fBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white';
+        document.getElementById('radarTitle').textContent = '資金動能循環四象限雷達（技術與籌碼）';
+        document.getElementById('radarSub').textContent = 'X軸：站上季線比例(%)｜Y軸：5日土洋集中度(%)｜氣泡大小：活躍家數';
+      }
+      renderAll();
+    }
+
+    function syncLabels() {
+      document.getElementById('lblAntiFake').textContent = document.getElementById('fAntiFakeMin').value + '/4';
+      const bias = document.getElementById('fBiasMax').value;
+      document.getElementById('lblBias').textContent = (bias > 0 ? '+' : '') + bias + '%';
+      document.getElementById('lblVol5').textContent = Number(document.getElementById('fVol5Min').value).toFixed(1) + 'x';
+      document.getElementById('lblForeign').textContent = document.getElementById('fForeignMin').value + ' 天';
+      document.getElementById('lblTrust').textContent = document.getElementById('fTrustMin').value + ' 天';
+      document.getElementById('lblMajor').textContent = document.getElementById('fMajorMin').value + '%';
+      document.getElementById('lblMarginMax').textContent = document.getElementById('fMarginMax').value + '%';
+      document.getElementById('lblShortMin').textContent = document.getElementById('fShortMin').value + '%';
+      const yoy = document.getElementById('fYoyMin').value;
+      document.getElementById('lblYoy').textContent = (yoy > 0 ? '+' : '') + yoy + '%';
+    }
+
+    function countActiveFilters() {
+      let c = 0;
+      if (document.getElementById('fMaPattern').value !== 'ALL') c++;
+      if (Number(document.getElementById('fAntiFakeMin').value) > 0) c++;
+      if (Number(document.getElementById('fBiasMax').value) < 40) c++;
+      if (document.getElementById('fPunishOnly').checked) c++;
+      if (Number(document.getElementById('fVol5Min').value) > 0) c++;
+      if (document.getElementById('fExcludeBlowoff').checked) c++;
+      if (document.getElementById('fRetestOnly').checked) c++;
+      if (document.getElementById('fRsStrong').checked) c++;
+      if (Number(document.getElementById('fForeignMin').value) > 0) c++;
+      if (Number(document.getElementById('fTrustMin').value) > 0) c++;
+      if (document.getElementById('fDualInst').checked) c++;
+      if (document.getElementById('fMacdFilter').value !== 'ALL') c++;
+      if (Number(document.getElementById('fMajorMin').value) > 0) c++;
+      if (Number(document.getElementById('fMarginMax').value) < 100) c++;
+      if (Number(document.getElementById('fShortMin').value) > 0) c++;
+      if (document.getElementById('fMajorUp').checked) c++;
+      if (document.getElementById('fStage').value !== 'ALL') c++;
+      if (Number(document.getElementById('fYoyMin').value) > -30) c++;
+      if (document.getElementById('fTriUpOnly').checked) c++;
+      if (document.getElementById('fUndervalOnly').checked) c++;
+      return c;
+    }
+
+    function applyPreset(type) {
+      resetFilters(false);
+      if (type === 'antiFake') {
+        document.getElementById('liqStrictFilter').checked = true;
+        document.getElementById('fExcludeBlowoff').checked = true;
+        document.getElementById('fAntiFakeMin').value = 3;
+        document.getElementById('fVol5Min').value = 1.5;
+        sortKey = 'antiFakeScore'; sortAsc = false;
+      } else if (type === 'retestConfirm') {
+        document.getElementById('fRetestOnly').checked = true;
+        document.getElementById('fExcludeBlowoff').checked = true;
+        sortKey = 'riskReward'; sortAsc = false;
+      } else if (type === 'macdBottom') {
+        document.getElementById('fMacdFilter').value = '底背離';
+        sortKey = 'major400Diff'; sortAsc = false;
+      } else if (type === 'expansion') {
+        document.getElementById('fStage').value = '擴張期';
+        document.getElementById('fMaPattern').value = '標準多頭排列';
+        document.getElementById('fDualInst').checked = true;
+        document.getElementById('fMajorMin').value = 40;
+        sortKey = 'revYoY'; sortAsc = false;
+      } else if (type === 'triUpValue') {
+        document.getElementById('fTriUpOnly').checked = true;
+        document.getElementById('fUndervalOnly').checked = true;
+        document.getElementById('fExcludeBlowoff').checked = true;
+        sortKey = 'fairUpside'; sortAsc = false;
+      }
+      syncLabels();
+      renderAll();
+    }
+
+    function resetFilters(doRender = true) {
+      selectedSector = null;
+      document.getElementById('clearSectorBtn').classList.add('hidden');
+      document.getElementById('activeSectorBadge').classList.add('hidden');
+      document.getElementById('liqStrictFilter').checked = false;
+      document.getElementById('fMaPattern').value = 'ALL';
+      document.getElementById('fAntiFakeMin').value = 0;
+      document.getElementById('fBiasMax').value = 40;
+      document.getElementById('fPunishOnly').checked = false;
+      document.getElementById('fVol5Min').value = 0;
+      document.getElementById('fExcludeBlowoff').checked = false;
+      document.getElementById('fRetestOnly').checked = false;
+      document.getElementById('fRsStrong').checked = false;
+      document.getElementById('fForeignMin').value = 0;
+      document.getElementById('fTrustMin').value = 0;
+      document.getElementById('fDualInst').checked = false;
+      document.getElementById('fMacdFilter').value = 'ALL';
+      document.getElementById('fMajorMin').value = 0;
+      document.getElementById('fMarginMax').value = 100;
+      document.getElementById('fShortMin').value = 0;
+      document.getElementById('fMajorUp').checked = false;
+      document.getElementById('fStage').value = 'ALL';
+      document.getElementById('fYoyMin').value = -30;
+      document.getElementById('fTriUpOnly').checked = false;
+      document.getElementById('fUndervalOnly').checked = false;
+      document.getElementById('searchInput').value = '';
+      showAllRows = false;
+      syncLabels();
+      if (doRender) renderAll();
+    }
+
+    function selectSector(sec) {
+      selectedSector = (selectedSector === sec) ? null : sec;
+      const btn = document.getElementById('clearSectorBtn');
+      const badge = document.getElementById('activeSectorBadge');
+      if (selectedSector) {
+        btn.classList.remove('hidden');
+        badge.textContent = selectedSector;
+        badge.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+        badge.classList.add('hidden');
+      }
+      showAllRows = false;
+      renderAll();
+    }
+
+    function sortBy(key) {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else { sortKey = key; sortAsc = false; }
+      renderAll();
+    }
+
+    function stageColor(stage) {
+      if (stage === '擴張期') return 'text-rose-400 bg-rose-500/15 border-rose-500/30';
+      if (stage === '復甦期') return 'text-amber-300 bg-amber-500/15 border-amber-500/30';
+      if (stage === '趨緩期') return 'text-sky-300 bg-sky-500/15 border-sky-500/30';
+      return 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30';
+    }
+
+    function renderAll() {
+      const afc = countActiveFilters();
+      const afcEl = document.getElementById('activeFilterCount');
+      afcEl.textContent = afc;
+      afcEl.classList.toggle('hidden', afc === 0);
+
+      const useLiq = document.getElementById('liqFilter').checked;
+      const useStrict = document.getElementById('liqStrictFilter').checked;
+      const min5 = document.getElementById('minSectorFilter').checked;
+      const maPat = document.getElementById('fMaPattern').value;
+      const antiFakeMin = Number(document.getElementById('fAntiFakeMin').value);
+      const biasMax = Number(document.getElementById('fBiasMax').value);
+      const punishOnly = document.getElementById('fPunishOnly').checked;
+      const vol5Min = Number(document.getElementById('fVol5Min').value);
+      const exclBlow = document.getElementById('fExcludeBlowoff').checked;
+      const retestOnly = document.getElementById('fRetestOnly').checked;
+      const rsStrong = document.getElementById('fRsStrong').checked;
+      const foreignMin = Number(document.getElementById('fForeignMin').value);
+      const trustMin = Number(document.getElementById('fTrustMin').value);
+      const dualOnly = document.getElementById('fDualInst').checked;
+      const macdF = document.getElementById('fMacdFilter').value;
+      const majorMin = Number(document.getElementById('fMajorMin').value);
+      const marginMax = Number(document.getElementById('fMarginMax').value);
+      const shortMin = Number(document.getElementById('fShortMin').value);
+      const majorUpOnly = document.getElementById('fMajorUp').checked;
+      const stageVal = document.getElementById('fStage').value;
+      const yoyMin = Number(document.getElementById('fYoyMin').value);
+      const triUpOnly = document.getElementById('fTriUpOnly').checked;
+      const undervalOnly = document.getElementById('fUndervalOnly').checked;
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const liqBase = rawStocks.filter(s => {
+        if (s.isPunish) return true;
+        if (useStrict && !s.liqStrict) return false;
+        if (useLiq && (s.avgVol20 || 0) < 500) return false;
+        return true;
+      });
+
+      document.getElementById('kpiTotal').textContent = `/ ${liqBase.length}`;
       document.getElementById('kpiRecov').textContent = liqBase.filter(s => s.sectorStage === '復甦期').length;
       document.getElementById('kpiExp').textContent = liqBase.filter(s => s.sectorStage === '擴張期').length;
       document.getElementById('kpiPunish').textContent = liqBase.filter(s => s.isPunish).length;
@@ -457,15 +663,18 @@
           || (macdF === 'NO_TOP' && !md.startsWith('頂背離'))
           || (macdF === '頂背離' && md.startsWith('頂背離'))
           || (macdF === md);
+        const codeS = String(s.code || '');
+        const nameS = String(s.name || '').toLowerCase();
+        const secS = String(s.sector || '').toLowerCase();
         return (!selectedSector || s.sector === selectedSector) &&
           (maPat === 'ALL' || s.maPattern === maPat) &&
           ((s.antiFakeScore || 0) >= antiFakeMin) &&
-          (s.bias60 <= biasMax) &&
+          ((s.bias60 || 0) <= biasMax) &&
           (!punishOnly || s.isPunish) &&
           ((s.volRatio5 || 0) >= vol5Min) &&
           (!exclBlow || !s.isBlowoffDiv) &&
           (!retestOnly || s.retestConfirmed) &&
-          (!rsStrong || s.rs20 > 0) &&
+          (!rsStrong || (s.rs20 || 0) > 0) &&
           ((s.foreignDays || 0) >= foreignMin) &&
           ((s.trustDays || 0) >= trustMin) &&
           (!dualOnly || s.dualInst) &&
@@ -475,10 +684,10 @@
           ((s.shortRatio || 0) >= shortMin) &&
           (!majorUpOnly || (s.major400Diff || 0) > 0) &&
           (stageVal === 'ALL' || s.sectorStage === stageVal) &&
-          (s.revYoY >= yoyMin) &&
+          ((s.revYoY || 0) >= yoyMin) &&
           (!triUpOnly || s.triUp) &&
           (!undervalOnly || s.valZone === '低估' || s.valZone === '合理') &&
-          (!q || s.code.includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q));
+          (!q || codeS.includes(q) || nameS.includes(q) || secS.includes(q));
       });
 
       filtered.sort((a, b) => {
@@ -490,16 +699,16 @@
       document.getElementById('kpiMatched').textContent = filtered.length;
       document.getElementById('kpiDualInst').textContent = filtered.filter(s => s.dualInst).length;
 
-      const alerts = filtered.filter(s => s.signal !== '觀察中');
+      const alerts = filtered.filter(s => (s.signal || '觀察中') !== '觀察中');
       document.getElementById('alertCount').textContent = alerts.length;
       document.getElementById('alertGrid').innerHTML = alerts.length
         ? alerts.slice(0, 20).map(s => `<div onclick="openModal('${s.code}')" class="cursor-pointer bg-slate-950 border border-slate-800 hover:border-amber-500/50 p-2.5 rounded-lg transition">
             <div class="flex justify-between items-center gap-1">
               <span class="font-bold text-white">${s.signal}</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded ${(s.antiFakeScore\vert{}\vert{}0)>=3 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${s.antiFakeScore||0}/4關</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded ${(s.antiFakeScore||0)>=3 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${s.antiFakeScore||0}/4關</span>
             </div>
-            <div class="mt-1 text-slate-200 font-medium">${s.code}${s.name}</div>
-            <div class="text-slate-400 mt-0.5 font-mono">現 ${s.price}｜回測 ${s.retest1 \vert{}\vert{} '-'} (${s.distRetest > -90 ? s.distRetest.toFixed(1)+'%' : '-'})</div>
+            <div class="mt-1 text-slate-200 font-medium">${s.code} ${s.name}</div>
+            <div class="text-slate-400 mt-0.5 font-mono">現 ${s.price}｜回測 ${s.retest1 || '-'} (${s.distRetest > -90 ? s.distRetest.toFixed(1)+'%' : '-'})</div>
           </div>`).join('')
         : '<div class="text-slate-500 col-span-full py-2">目前篩選條件下無觸發預警訊號。</div>';
 
@@ -521,5 +730,504 @@
         <tr class="hover:bg-slate-800/40 cursor-pointer" onclick="openModal('${s.code}')">
           <td class="py-2.5 px-2">
             <div class="font-bold text-white flex items-center gap-1">
-              <span>${s.code} ${s.name}</span>${s.isPunish ? '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1 rounded">🔒</span>' : ''}
-              ${s.dualInst ? '<span class="text-[9px] bg-cyan-500/20 text-
+              <span>${s.code} ${s.name}</span>
+              ${s.isPunish ? '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1 rounded">🔒</span>' : ''}
+              ${s.dualInst ? '<span class="text-[9px] bg-cyan-500/20 text-cyan-300 px-1 rounded">🤝</span>' : ''}
+              ${s.triUp ? '<span class="text-[9px] bg-rose-500/20 text-rose-300 px-1 rounded">三升</span>' : ''}
+            </div>
+            <div class="text-[10px] text-slate-500">${s.maPattern || ''}</div>
+          </td>
+          <td class="py-2.5 px-2">
+            <div class="text-slate-300">${s.sector || ''}</div>
+            <span class="text-[10px] px-1.5 py-0.2 rounded border ${stageColor(s.sectorStage)}">${s.sectorStage || '未分類'}</span>
+          </td>
+          <td class="py-2.5 px-2 font-mono">
+            <div><b class="text-white">${s.price}</b> <span class="text-[11px] ${(s.chgPct||0)>=0?'text-rose-400':'text-emerald-400'}">${fmtPct(s.chgPct,2)}</span></div>
+            <div class="text-[10px] text-emerald-300">回測 ${s.retest1 || '-'} <span class="text-slate-400">(${distStr})</span></div>
+          </td>
+          <td class="py-2.5 px-2">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-[10.5px] px-1.5 py-0.2 rounded border ${scCls}">${sc}/4關</span>
+              <span class="text-[10px] font-mono ${(s.bias5||0)>=6?'text-rose-400':'text-slate-400'}">5乖 ${fmtPct(s.bias5,1)}</span>
+            </div>
+            <div class="text-[10.5px] mt-0.5 ${macdCls}">${s.macdLabel || '-'}</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono">
+            <div class="font-bold ${(s.volRatio5||0)>=1.5 ? 'text-amber-400' : 'text-slate-300'}">${(s.volRatio5||0).toFixed(1)}x</div>
+            <div class="text-[10px] text-slate-500">${(s.turnoverYi||0).toFixed(1)}億</div>
+          </td>
+          <td class="py-2.5 px-2 font-mono text-[10.5px]">
+            <div>
+              <span class="${f5d>0?'text-rose-400':(f5d<0?'text-emerald-400':'text-slate-500')}">外${f5d>0?'+':''}${f5d}</span>
+              <span class="text-slate-600 mx-1">/</span>
+              <span class="${t5d>0?'text-rose-400':(t5d<0?'text-emerald-400':'text-slate-500')}">投${t5d>0?'+':''}${t5d}</span>
+            </div>
+            <div class="text-[10px] text-slate-400">
+              大戶${(s.major400Pct||0).toFixed(0)}%<span class="${mDiff>0?'text-rose-400':(mDiff<0?'text-emerald-400':'text-slate-500')}">(${mDiff>0?'+':''}${mDiff.toFixed(1)})</span>
+              <span class="ml-1 ${(s.shortRatio||0)>=15?'text-rose-400':'text-slate-500'}">券${(s.shortRatio||0).toFixed(0)}%</span>
+            </div>
+          </td>
+          <td class="py-2.5 px-2 font-mono text-[10.5px]">
+            <div>
+              <span class="text-sky-300">${s.valMode||'PE'} ${s.currMult||'-'}x</span>
+              <span class="ml-1 ${upCol}">${upStr}</span>
+            </div>
+            <div class="text-[10px] ${(s.revYoY||0)>=10?'text-rose-400':((s.revYoY||0)>=0?'text-amber-300':'text-emerald-400')}">YoY ${fmtPct(s.revYoY,1)}</div>
+          </td>
+          <td class="py-2.5 px-2">
+            <div class="font-medium text-[11px]">${s.signal || '觀察中'}</div>
+            <div class="text-[10px] text-rose-400 font-mono">防守 ${s.defensePrice}</div>
+          </td>
+          <td class="py-2.5 px-2 text-right">
+            <button class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-xs text-cyan-300 font-medium transition">診斷</button>
+          </td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="9" class="py-8 text-center text-slate-500">目前條件下無符合個股</td></tr>`;
+
+      renderRadar(liqBase, min5);
+    }
+
+    function renderRadar(liqBase, min5) {
+      const L = 54, R = 570, T = 26, B = 345;
+      const W = R - L, H = B - T;
+      let xMin, xMax, midValX, yMin, yMax, midValY, xTicks, yTicks, qTitles, xLabel;
+      let bubbles = [];
+
+      if (radarMode === 'fundamental') {
+        xMin = -30; xMax = 50; midValX = 10; yMin = -25; yMax = 25; midValY = 0;
+        xTicks = [-30, -10, 10, 30, 50]; yTicks = [-25, -12, 0, 12, 25];
+        qTitles = ['復甦期 (轉折/溫和成長)', '擴張期 (YoY≥10% 加速)', '衰退期 (弱勢探底)', '趨緩期 (高檔降速)'];
+        xLabel = '產業整體單月營收年增率 YoY (%) [基準線 +10%]';
+        bubbles = rawSectors.filter(d => !min5 || d.stockCount >= 5).map(d => {
+          const cx = L + ((Math.max(xMin, Math.min(xMax, d.revYoY)) - xMin) / (xMax - xMin)) * W;
+          const cy = B - ((Math.max(yMin, Math.min(yMax, d.momentum)) - yMin) / (yMax - yMin)) * H;
+          const r = Math.min(18, Math.max(6.5, 5.5 + (d.dualGrowthPct / 100) * 13));
+          const color = d.stage === '擴張期' ? '#f43f5e' : (d.stage === '復甦期' ? '#f59e0b' : (d.stage === '趨緩期' ? '#38bdf8' : '#10b981'));
+          return { sec: d.sector, count: d.stockCount, cx, cy, r, color, stage: d.stage,
+            line1: `單月營收 YoY：${fmtPct(d.revYoY,1)}`, line2: `邊際動能：${fmtPct(d.momentum,1)}`, line3: `雙增家數比：${d.dualGrowthPct}%` };
+        });
+      } else {
+        xMin = 0; xMax = 100; midValX = 50; yMin = -20; yMax = 30; midValY = 5;
+        xTicks = [0, 25, 50, 75, 100]; yTicks = [-20, -10, 5, 18, 30];
+        qTitles = ['資金復甦 (法人先卡位)', '資金擴張 (全面多頭)', '資金撤出 (弱勢築底)', '高檔鈍化 (法人調節)'];
+        xLabel = '產業站上季線家數比例 (%) [基準線 50%]';
+        const secMap = {};
+        liqBase.forEach(s => {
+          if (!secMap[s.sector]) secMap[s.sector] = { count: 0, above: 0, instSum: 0 };
+          secMap[s.sector].count++; if (s.above60) secMap[s.sector].above++; secMap[s.sector].instSum += (s.instRatio || 0);
+        });
+        bubbles = Object.entries(secMap).filter(([_, d]) => !min5 || d.count >= 5).map(([sec, d]) => {
+          const xPct = (d.above / d.count) * 100, yVal = d.instSum / d.count;
+          const stage = xPct >= 50 ? (yVal >= 5 ? '擴張期' : '趨緩期') : (yVal >= 5 ? '復甦期' : '衰退期');
+          const color = stage === '擴張期' ? '#f43f5e' : (stage === '復甦期' ? '#f59e0b' : (stage === '趨緩期' ? '#38bdf8' : '#10b981'));
+          const cx = L + ((xPct - xMin) / (xMax - xMin)) * W;
+          const cy = B - ((Math.max(yMin, Math.min(yMax, yVal)) - yMin) / (yMax - yMin)) * H;
+                    const r = Math.min(18, Math.max(6.5, 5 + Math.sqrt(d.count) * 1.6));
+          return { sec, count: d.count, cx, cy, r, color, stage,
+            line1: `站上季線：${xPct.toFixed(1)}%`, line2: `5日土洋集中：${fmtPct(yVal,1)}`, line3: `活躍股：${d.count} 檔` };
+        });
+      }
+
+      bubbles.sort((a, b) => b.r - a.r);
+      const midX = L + ((midValX - xMin) / (xMax - xMin)) * W;
+      const midY = B - ((midValY - yMin) / (yMax - yMin)) * H;
+      let html = `
+        <rect x="${L}" y="${T}" width="${midX - L}" height="${midY - T}" fill="#f59e0b" fill-opacity="0.08"/>
+        <rect x="${midX}" y="${T}" width="${R - midX}" height="${midY - T}" fill="#f43f5e" fill-opacity="0.10"/>
+        <rect x="${L}" y="${midY}" width="${midX - L}" height="${B - midY}" fill="#10b981" fill-opacity="0.07"/>
+        <rect x="${midX}" y="${midY}" width="${R - midX}" height="${B - midY}" fill="#38bdf8" fill-opacity="0.07"/>
+        ${xTicks.map(v => `<line x1="${L+((v-xMin)/(xMax-xMin))*W}" y1="${T}" x2="${L+((v-xMin)/(xMax-xMin))*W}" y2="${B}" stroke="#1e293b"/><text x="${L+((v-xMin)/(xMax-xMin))*W}" y="${B+16}" text-anchor="middle" fill="#64748b" font-size="10">${v}%</text>`).join('')}
+        ${yTicks.map(v => `<line x1="${L}" y1="${B-((v-yMin)/(yMax-yMin))*H}" x2="${R}" y2="${B-((v-yMin)/(yMax-yMin))*H}" stroke="#1e293b"/><text x="${L-7}" y="${B-((v-yMin)/(yMax-yMin))*H+3}" text-anchor="end" fill="#64748b" font-size="10">${v}%</text>`).join('')}
+        <line x1="${midX}" y1="${T}" x2="${midX}" y2="${B}" stroke="#475569" stroke-dasharray="4"/>
+        <line x1="${L}" y1="${midY}" x2="${R}" y2="${midY}" stroke="#475569" stroke-dasharray="4"/>
+        <text x="${L+8}" y="${T+16}" fill="#fbbf24" font-size="10.5" font-weight="bold">${qTitles[0]}</text>
+        <text x="${R-8}" y="${T+16}" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="bold">${qTitles[1]}</text>
+        <text x="${L+8}" y="${B-8}" fill="#34d399" font-size="10.5" font-weight="bold">${qTitles[2]}</text>
+        <text x="${R-8}" y="${B-8}" text-anchor="end" fill="#38bdf8" font-size="10.5" font-weight="bold">${qTitles[3]}</text>
+        <text x="${(L+R)/2}" y="${B+34}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${xLabel}</text>
+      `;
+      window._radarBubbles = bubbles;
+      bubbles.forEach((b, idx) => {
+        const isSel = selectedSector === b.sec;
+        html += `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${b.color}" fill-opacity="${selectedSector && !isSel ? 0.25 : 0.85}" stroke="${isSel?'#fff':'rgba(255,255,255,0.65)'}" stroke-width="${isSel?2.2:1}" class="cursor-pointer" onclick="selectSector(window._radarBubbles[${idx}].sec)" onmousemove="showTip(event,${idx})" onmouseleave="hideTip()"/>`;
+      });
+      const placed = [{x1:L,y1:T,x2:L+140,y2:T+24},{x1:R-140,y1:T,x2:R,y2:T+24},{x1:L,y1:B-24,x2:L+140,y2:B},{x1:R-140,y1:B-24,x2:R,y2:B}];
+      bubbles.forEach(b => {
+        const lw = b.sec.length * 10 + 6, lh = 13;
+        for (const p of [{x:b.cx,y:b.cy-b.r-5},{x:b.cx,y:b.cy+b.r+12},{x:b.cx+b.r+lw/2+3,y:b.cy+4},{x:b.cx-b.r-lw/2-3,y:b.cy+4}]) {
+          const box = {x1:p.x-lw/2,y1:p.y-lh,x2:p.x+lw/2,y2:p.y+2};
+          if (box.x1<L||box.x2>R||box.y1<T||box.y2>B) continue;
+          if (!placed.some(q=>!(box.x2<q.x1||box.x1>q.x2||box.y2<q.y1||box.y1>q.y2)) || selectedSector===b.sec) {
+            placed.push(box);
+            html += `<text x="${p.x}" y="${p.y}" text-anchor="middle" fill="#f1f5f9" fill-opacity="${selectedSector&&selectedSector!==b.sec?0.25:0.95}" font-size="10" font-weight="600" style="pointer-events:none;text-shadow:0 1px 3px #020617;">${b.sec}</text>`;
+            break;
+          }
+        }
+      });
+      document.getElementById('radarSvg').innerHTML = html;
+    }
+
+    function showTip(e, idx) {
+      const b = window._radarBubbles[idx]; if (!b) return;
+      const tip = document.getElementById('tooltip');
+      const rect = e.target.closest('div').getBoundingClientRect();
+      tip.innerHTML = `<div class="font-bold text-sm mb-1" style="color:${b.color}">${b.sec} (${b.count}家)</div>
+        <div>階段：<b>${b.stage}</b></div><div>${b.line1}</div><div>${b.line2}</div><div>${b.line3}</div>
+        <div class="text-[10px] text-cyan-400 mt-1">點擊氣泡鎖定下方清單</div>`;
+      tip.classList.remove('hidden');
+      tip.style.left = Math.min(rect.width - 200, Math.max(8, e.clientX - rect.left + 12)) + 'px';
+      tip.style.top = Math.min(rect.height - 130, Math.max(8, e.clientY - rect.top - 10)) + 'px';
+    }
+    function hideTip() { document.getElementById('tooltip').classList.add('hidden'); }
+
+    function toggleMa(which) {
+      if (which === '5') {
+        showMa5 = !showMa5;
+        document.getElementById('btnMa5').className = showMa5 ? 'px-1.5 py-0.5 rounded border border-sky-500/50 bg-sky-500/15 text-sky-300' : 'px-1.5 py-0.5 rounded border border-slate-700 text-slate-500';
+      } else {
+        showMa10 = !showMa10;
+        document.getElementById('btnMa10').className = showMa10 ? 'px-1.5 py-0.5 rounded border border-pink-500/50 bg-pink-500/15 text-pink-300' : 'px-1.5 py-0.5 rounded border border-slate-700 text-slate-500';
+      }
+      if (window._diagStock) drawDiagCharts(window._diagStock);
+    }
+
+    function setEntryMode(mode) {
+      posEntryMode = mode;
+      document.getElementById('entryCurBtn').className = mode === 'current' ? 'px-2 py-0.5 rounded bg-cyan-500 text-slate-950 font-semibold' : 'px-2 py-0.5 rounded text-slate-400 hover:text-white';
+      document.getElementById('entryRetBtn').className = mode === 'retest' ? 'px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-semibold' : 'px-2 py-0.5 rounded text-slate-400 hover:text-white';
+      calcPosition();
+    }
+
+    function calcPosition() {
+      const s = window._diagStock;
+      if (!s) return;
+      const maxLoss = Math.max(0, Number(document.getElementById('posMaxLoss').value) || 10000);
+      localStorage.setItem('tw_radar_max_loss', maxLoss);
+      const entry = (posEntryMode === 'retest' && s.retest1 > 0) ? s.retest1 : s.price;
+      const stop = s.defensePrice;
+      const riskPerShare = entry - stop;
+      const resEl = document.getElementById('posResult');
+      if (riskPerShare <= 0) {
+        resEl.innerHTML = `<span class="text-rose-400">試算價 (${entry}) 低於或等於防守價 (${stop})，不適用多單停損部位試算。</span>`;
+        return;
+      }
+      const shares = Math.floor(maxLoss / riskPerShare);
+      const lots = (shares / 1000).toFixed(2);
+      const capital = Math.round(shares * entry);
+      const riskPct = ((riskPerShare / entry) * 100).toFixed(1);
+      resEl.innerHTML = `
+        <div class="flex justify-between"><span>進場 ${entry} → 停損 ${stop}</span><span class="font-mono text-rose-400">每股風險 ${riskPerShare.toFixed(2)} (${riskPct}%)</span></div>
+        <div class="mt-1 flex justify-between items-baseline">
+          <span>建議買進上限：</span>
+          <span class="font-mono text-cyan-300 font-bold text-sm">${lots} 張 <span class="text-[10px] text-slate-400 font-normal">(${shares.toLocaleString()} 股)</span></span>
+        </div>
+        <div class="flex justify-between text-[10.5px] text-slate-400"><span>預估所需本金 (未含手續費)：</span><span class="font-mono text-white">NT$ ${capital.toLocaleString()}</span></div>
+      `;
+    }
+
+    function buildAutoSummary(s) {
+      const parts = [`處於產業<b>${s.sectorStage || '未分類'}</b>`];
+      if (s.retestConfirmed) parts.push(`突破 ${s.breakoutDaysAgo} 日後<b>量縮回測守穩突破低點 ${s.breakoutLow}</b>`);
+      else if (s.isBlowoffDiv) parts.push(`<span class="text-rose-400 font-bold">當日爆量不漲／長上影疑慮高</span>`);
+      else if ((s.antiFakeScore || 0) === 4) parts.push(`剛完成<b>四關全過帶量突破</b>`);
+      else if ((s.preSqMin || 99) < 3.0 && s.above60) parts.push(`前 10 日完成均線糾結壓縮 (${s.preSqMin}%) 且站穩均線`);
+      else parts.push(`技術型態為「${s.maPattern || '整理'}」`);
+
+      if (s.macdDiv === '頂背離(量價)') parts.push(`出現 <span class="text-rose-400 font-bold">MACD 量價頂背離</span>`);
+      else if (s.macdDiv === '頂背離') parts.push(`出現 <span class="text-rose-400">MACD 頂背離</span>`);
+      else if (s.macdDiv === '底背離') parts.push(`出現 <span class="text-purple-300 font-bold">MACD 底背離轉折</span>`);
+
+      const f5 = s.foreign5d || 0, t5 = s.trust5d || 0;
+      if (s.dualInst) parts.push(`近 5 日<b>土洋合買</b>（外 ${fmtLots(f5)}／投 ${fmtLots(t5)}）`);
+      else if (f5 < 0 && t5 > 0) parts.push(`惟須留意近 5 日<b>外資調節</b> (${fmtLots(f5)})、投信偏多 (${fmtLots(t5)})`);
+      else if (f5 > 0 && t5 < 0) parts.push(`外資偏多 (${fmtLots(f5)})、投信小幅調節 (${fmtLots(t5)})`);
+      else if (f5 < 0 && t5 < 0) parts.push(`惟近 5 日外資與投信同步偏賣`);
+
+      if (s.triUp) parts.push(`基本面達<b>三率三升</b>`);
+      if (s.fairUpside !== null && s.fairUpside !== undefined) parts.push(`模型推估合理價 ${s.fairTarget} (${fmtPct(s.fairUpside,1)})`);
+
+      const riskPct = s.price > 0 ? ((s.price - s.defensePrice) / s.price) * 100 : 0;
+      if (riskPct > 8) parts.push(`<span class="text-rose-400 font-semibold">現價距停損逾 ${riskPct.toFixed(1)}%，不宜追高</span>`);
+      return parts.join('，') + '。';
+    }
+
+    function getRating(s) {
+      const sig = s.signal || '';
+      const riskPct = s.price > 0 ? ((s.price - s.defensePrice) / s.price) * 100 : 0;
+      if (s.isBlowoffDiv || s.macdDiv === '頂背離(量價)' || sig.includes('假突破') || sig.includes('破季線退場')) {
+        return { text: 'C 避開 / 警戒', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/50' };
+      }
+      if ((s.retestConfirmed || (s.antiFakeScore || 0) === 4) && riskPct <= 8 && s.macdDiv !== '頂背離') {
+        return { text: 'S 強勢買點區', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' };
+      }
+      if (sig.includes('過熱') || riskPct > 8) {
+        return { text: 'B 等回測低接', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/50' };
+      }
+      if ((s.antiFakeScore || 0) >= 3 || s.dualInst || s.macdDiv === '底背離') {
+        return { text: 'A 偏多追蹤', cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50' };
+      }
+      return { text: 'B 區間觀察', cls: 'bg-slate-800 text-slate-300 border-slate-600' };
+    }
+
+    function drawDiagCharts(s) {
+      const hist = s.hist35 || [];
+      const svg = document.getElementById('mChartSvg');
+      const subSvg = document.getElementById('mSubChartSvg');
+      if (hist.length < 2) {
+        svg.innerHTML = `<text x="300" y="125" text-anchor="middle" fill="#64748b" font-size="12">暫無歷史 K 線資料</text>`;
+        subSvg.innerHTML = ''; return;
+      }
+      const L = 46, R = 548, T = 14, B = 226;
+      const W = R - L, H = B - T;
+      const refs = [s.defensePrice, s.retest1].filter(v => v > 0);
+      let vals = hist.flatMap(d => [d[2], d[3], d[7], d[8]]).concat(refs);
+      if (showMa5) vals = vals.concat(hist.map(d => d[5]));
+      if (showMa10) vals = vals.concat(hist.map(d => d[6]));
+      const minV = Math.min(...vals) * 0.985;
+      const maxV = Math.max(...vals) * 1.015;
+      const spanV = maxV - minV || 1;
+      const stepX = W / Math.max(1, hist.length - 1);
+      const cw = Math.max(3.5, Math.min(10, stepX * 0.62));
+      const toX = i => L + i * stepX;
+      const toY = v => B - ((v - minV) / spanV) * H;
+
+      let g = '';
+      for (let t = 0; t <= 4; t++) {
+        const y = T + (H / 4) * t;
+        const lv = maxV - (spanV / 4) * t;
+        g += `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#1e293b" stroke-width="0.7"/>
+              <text x="${L-6}" y="${y+3}" text-anchor="end" fill="#64748b" font-size="9.5">${lv.toFixed(1)}</text>`;
+      }
+
+      if (s.breakoutIdx35 >= 0 && s.breakoutIdx35 < hist.length) {
+        const bx = toX(s.breakoutIdx35);
+        g += `<rect x="${(bx - cw * 0.9).toFixed(1)}" y="${T}" width="${(cw * 1.8).toFixed(1)}" height="${H}" fill="#f59e0b" fill-opacity="0.16"/>
+              <text x="${bx.toFixed(1)}" y="${T + 10}" text-anchor="middle" fill="#fbbf24" font-size="9" font-weight="bold">突破日</text>`;
+      }
+      if (s.retest1 > 0) {
+        const r1y = toY(s.retest1).toFixed(1);
+        g += `<line x1="${L}" y1="${r1y}" x2="${R}" y2="${r1y}" stroke="#34d399" stroke-dasharray="4,3" stroke-width="1.1"/>
+              <text x="${R+4}" y="${Number(r1y)+3}" fill="#34d399" font-size="9">回${s.retest1}</text>`;
+      }
+      if (s.defensePrice > 0) {
+        const dfy = toY(s.defensePrice).toFixed(1);
+        g += `<line x1="${L}" y1="${dfy}" x2="${R}" y2="${dfy}" stroke="#f43f5e" stroke-dasharray="4,3" stroke-width="1.2"/>
+              <text x="${R+4}" y="${Number(dfy)+3}" fill="#fb7185" font-size="9">守${s.defensePrice}</text>`;
+      }
+
+      hist.forEach((d, i) => {
+        const [, op, hi, lo, cl] = d;
+        const x = toX(i);
+        const col = cl >= op ? '#f43f5e' : '#10b981';
+        const yTop = toY(Math.max(op, cl)), yBot = toY(Math.min(op, cl));
+        g += `<line x1="${x.toFixed(1)}" y1="${toY(hi).toFixed(1)}" x2="${x.toFixed(1)}" y2="${toY(lo).toFixed(1)}" stroke="${col}" stroke-width="1"/>
+              <rect x="${(x-cw/2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${cw.toFixed(1)}" height="${Math.max(1.5, yBot - yTop).toFixed(1)}" fill="${col}" stroke="${col}" stroke-width="0.4" onmouseenter="setOhlc(${i})"/>`;
+      });
+
+      const makeLine = (idx, color, w) => `<path d="${hist.map((d,i)=>`${i===0?'M':'L'}${toX(i).toFixed(1)},${toY(d[idx]).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" style="pointer-events:none;"/>`;
+      g += makeLine(8, '#c084fc', 1.4);
+      g += makeLine(7, '#fbbf24', 1.4);
+      if (showMa10) g += makeLine(6, '#f472b6', 1.15);
+      if (showMa5) g += makeLine(5, '#38bdf8', 1.15);
+
+      if (s.divLine && s.divLine.i1 >= 0 && s.divLine.i2 < hist.length) {
+        const dl = s.divLine;
+        const lc = dl.type === 'top' ? '#fb7185' : '#c084fc';
+        const x1 = toX(dl.i1), y1 = toY(dl.p1), x2 = toX(dl.i2), y2 = toY(dl.p2);
+        const ly = dl.type === 'top' ? Math.min(y1, y2) - 5 : Math.max(y1, y2) + 12;
+        g += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${lc}" stroke-width="2" stroke-dasharray="4,2"/>
+              <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.2" fill="${lc}"/>
+              <circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.2" fill="${lc}"/>
+              <text x="${((x1+x2)/2).toFixed(1)}" y="${Math.max(12, Math.min(B-4, ly)).toFixed(1)}" text-anchor="middle" fill="${lc}" font-size="9.5" font-weight="bold">${dl.type==='top'?'頂背離':'底背離'} (${dl.gap}日)</text>`;
+      }
+
+      [0, Math.floor(hist.length / 2), hist.length - 1].forEach(i => {
+        g += `<text x="${toX(i).toFixed(1)}" y="${B + 15}" text-anchor="${i===0?'start':(i===hist.length-1?'end':'middle')}" fill="#64748b" font-size="9.5">${hist[i][0]}</text>`;
+      });
+      svg.innerHTML = g;
+      setOhlc(hist.length - 1);
+
+      const maxVol = Math.max(...hist.map(d => d[9] || 0), 1);
+      const maxM = Math.max(...hist.flatMap(d => [Math.abs(d[10] || 0), Math.abs(d[11] || 0)]), 0.01);
+      const midY = 56, hHalf = 46;
+      const toMy = v => midY - (v / maxM) * hHalf;
+      let sg = `<line x1="${L}" y1="${midY}" x2="${R}" y2="${midY}" stroke="#475569" stroke-width="0.8"/>`;
+      hist.forEach((d, i) => {
+        const x = toX(i);
+        const vh = ((d[9] || 0) / maxVol) * 34;
+        const osc = d[10] || 0;
+        const oy = osc >= 0 ? toMy(osc) : midY;
+        const oh = Math.max(1, Math.abs(toMy(osc) - midY));
+        const col = osc >= 0 ? '#f43f5e' : '#10b981';
+        sg += `<rect x="${(x-cw/2).toFixed(1)}" y="${(110-vh).toFixed(1)}" width="${cw.toFixed(1)}" height="${vh.toFixed(1)}" fill="#475569" fill-opacity="0.32"/>
+               <rect x="${(x-cw*0.35).toFixed(1)}" y="${oy.toFixed(1)}" width="${Math.max(2,cw*0.7).toFixed(1)}" height="${oh.toFixed(1)}" fill="${col}" fill-opacity="0.88"/>`;
+      });
+      sg += `<path d="${hist.map((d,i)=>`${i===0?'M':'L'}${toX(i).toFixed(1)},${toMy(d[11]||0).toFixed(1)}`).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="1.3"/>`;
+      if (s.divLine && s.divLine.i1 >= 0 && s.divLine.i2 < hist.length) {
+        const dl = s.divLine;
+        const lc = dl.type === 'top' ? '#fb7185' : '#c084fc';
+        const v1 = dl.metric === 'osc' ? dl.o1 : dl.d1;
+        const v2 = dl.metric === 'osc' ? dl.o2 : dl.d2;
+        sg += `<line x1="${toX(dl.i1).toFixed(1)}" y1="${toMy(v1).toFixed(1)}" x2="${toX(dl.i2).toFixed(1)}" y2="${toMy(v2).toFixed(1)}" stroke="${lc}" stroke-width="2" stroke-dasharray="4,2"/>
+               <circle cx="${toX(dl.i1).toFixed(1)}" cy="${toMy(v1).toFixed(1)}" r="3" fill="${lc}"/>
+               <circle cx="${toX(dl.i2).toFixed(1)}" cy="${toMy(v2).toFixed(1)}" r="3" fill="${lc}"/>`;
+      }
+      subSvg.innerHTML = sg;
+      document.getElementById('mDivNote').textContent = s.divLine ? `［已標繪${s.divLine.type==='top'?'頂背離':'底背離'}連線］` : '';
+      document.getElementById('mMacdSummary').textContent = `DIF ${s.macdDif||0}｜DEA ${s.macdDea||0}｜OSC ${s.macdOsc||0}｜${s.macdLabel||''}`;
+    }
+
+    function setOhlc(i) {
+      const s = window._diagStock;
+      if (!s || !s.hist35 || !s.hist35[i]) return;
+      const d = s.hist35[i];
+      document.getElementById('ohlcReadout').textContent = `${d[0]} 開${d[1]} 高${d[2]} 低${d[3]} 收${d[4]} 量${(d[9]||0).toLocaleString()}`;
+    }
+
+    function openModal(code) {
+      const s = rawStocks.find(x => x.code === code);
+      if (!s) return;
+      window._diagStock = s;
+      const rating = getRating(s);
+
+      document.getElementById('mTitle').innerHTML = `${s.code} ${s.name} <span class="text-xs font-normal text-slate-400">${s.sector} (${s.sectorStage})｜現價 ${s.price} (${fmtPct(s.chgPct,2)})</span>`;
+      const rb = document.getElementById('mRatingBadge');
+      rb.textContent = rating.text;
+      rb.className = `text-xs font-bold px-2.5 py-0.5 rounded-full border ${rating.cls}`;
+
+      let extras = '';
+      if (s.isPunish) extras += `<span class="text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">🔒 ${s.punishInfo}</span>`;
+      if (s.dualInst) extras += `<span class="text-[11px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full">🤝 土洋合買</span>`;
+      document.getElementById('mExtraBadges').innerHTML = extras;
+
+      const pill = (ok, label) => `<span class="px-2 py-0.5 rounded-md border ${ok ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'}">${ok ? '✅' : '❌'} ${label}</span>`;
+      const biasLabel = (s.bias5 || 0) >= 6 ? `乖離過大 (5乖 ${fmtPct(s.bias5,1)})` : ((s.chgPct || 0) <= 3 ? `漲幅不足 (${fmtPct(s.chgPct,1)})` : `乖離受控 (5乖 ${fmtPct(s.bias5,1)})`);
+      document.getElementById('mCheckPills').innerHTML =
+        pill(s.cond1, `實體紅K (${((s.bodyRatio||0)*100).toFixed(0)}%)`) +
+        pill(s.cond3, `均線糾結 (前10日 ${s.preSqMin||0}%)`) +
+        pill(s.cond2, biasLabel) +
+        pill(s.cond4, benchMeta.above20 ? '強於大盤 (大盤月線上)' : '大盤破月線');
+
+      document.getElementById('mSummaryLine').innerHTML = `💡 <b>白話體檢：</b>${buildAutoSummary(s)}`;
+
+      drawDiagCharts(s);
+      const mDiff = s.major400Diff || 0;
+      document.getElementById('mChipBar').innerHTML = `
+        <div class="bg-slate-900/70 rounded px-2 py-1"><div class="text-slate-500 text-[10px]">外資5日 / 連買</div><div class="font-mono ${(s.foreign5d||0)>0?'text-rose-400':'text-emerald-400'}">${fmtLots(s.foreign5d)} (${s.foreignDays||0}天)</div></div>
+        <div class="bg-slate-900/70 rounded px-2 py-1"><div class="text-slate-500 text-[10px]">投信5日 / 連買</div><div class="font-mono ${(s.trust5d||0)>0?'text-rose-400':'text-emerald-400'}">${fmtLots(s.trust5d)} (${s.trustDays||0}天)</div></div>
+        <div class="bg-slate-900/70 rounded px-2 py-1"><div class="text-slate-500 text-[10px]">400張大戶 (週變)</div><div class="font-mono text-purple-300">${s.major400Pct||0}% (${mDiff>0?'+':''}${mDiff}%)</div></div>
+        <div class="bg-slate-900/70 rounded px-2 py-1"><div class="text-slate-500 text-[10px]">融資率 / 券資比</div><div class="font-mono text-slate-200">${s.marginUse||0}% / <span class="${(s.shortRatio||0)>=15?'text-rose-400 font-bold':''}">${s.shortRatio||0}%</span></div></div>
+      `;
+
+      const riskPct = s.price > 0 ? ((s.price - s.defensePrice) / s.price) * 100 : 0;
+      const riskB = document.getElementById('mRiskBadge');
+      riskB.textContent = `潛在風險 ${riskPct.toFixed(1)}%`;
+      riskB.className = `text-[11px] font-mono px-2 py-0.5 rounded border ${riskPct > 8 ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 font-bold' : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'}`;
+      const rw = document.getElementById('mRiskWarning');
+      if (riskPct > 8) {
+        rw.textContent = `⚠️ 追高風險過大（現價距停損防守 ${riskPct.toFixed(1)}% > 8%），建議等第一回測價 ${s.retest1} 附近再評估進場。`;
+        rw.classList.remove('hidden');
+      } else {
+        rw.classList.add('hidden');
+      }
+      document.getElementById('mPlanGrid').innerHTML = `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2">
+          <div class="text-[10px] text-amber-300">激進買點</div>
+          <div class="font-mono font-bold text-white text-sm">${s.price}</div>
+          <div class="text-[9.5px] text-slate-500">現價附近</div>
+        </div>
+        <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2">
+          <div class="text-[10px] text-emerald-300">穩健買點</div>
+          <div class="font-mono font-bold text-white text-sm">${s.retest1}</div>
+          <div class="text-[9.5px] text-slate-400">${s.retest1Label || '回測支撐'}</div>
+        </div>
+        <div class="bg-rose-500/10 border border-rose-500/30 rounded-lg p-2">
+          <div class="text-[10px] text-rose-300">絕對停損點</div>
+          <div class="font-mono font-bold text-white text-sm">${s.defensePrice}</div>
+          <div class="text-[9.5px] text-slate-400">破線紀律退場</div>
+        </div>
+      `;
+      posEntryMode = riskPct > 8 ? 'retest' : 'current';
+      setEntryMode(posEntryMode);
+
+      document.getElementById('mFinQTag').textContent = `財報基準：${s.finQ || globalFinQ}`;
+      document.getElementById('mTriUpBadge').classList.toggle('hidden', !s.triUp);
+      document.getElementById('mEpsTtm').textContent = (s.epsTtm !== null && s.epsTtm !== undefined) ? `${s.epsTtm} 元` : '--';
+
+      const epsQ = s.epsQ || [];
+      if (epsQ.length > 0) {
+        document.getElementById('mEpsSeq').textContent = epsQ.map(x => x[1]).join(' → ');
+        const maxE = Math.max(...epsQ.map(x => Math.abs(x[1])), 0.1);
+        document.getElementById('mEpsBars').innerHTML = epsQ.map(x => {
+          const h = Math.max(4, Math.round((Math.abs(x[1]) / maxE) * 32));
+          const col = x[1] >= 0 ? 'bg-rose-400/85' : 'bg-emerald-400/85';
+          return `<div class="flex flex-col items-center gap-0.5"><span class="text-[9px] font-mono text-slate-300">${x[1]}</span><div class="w-5 ${col} rounded-t" style="height:${h}px"></div><span class="text-[8.5px] text-slate-500">${x[0]}</span></div>`;
+        }).join('');
+      } else {
+        document.getElementById('mEpsSeq').textContent = (s.epsAnnA !== null && s.epsAnnA !== undefined) ? `年化估 ${s.epsAnnA} 元` : '待下輪快取補齊';
+        document.getElementById('mEpsBars').innerHTML = `<span class="text-[10px] text-slate-500">單季趨勢載入中</span>`;
+      }
+
+      const arrow = (v, lbl) => (v === null || v === undefined) ? `<span class="text-slate-500">${lbl} --</span>` : `<span class="${v>0?'text-rose-400':(v<0?'text-emerald-400':'text-slate-400')}">${lbl} ${v>0?'▲+':'▼'}${v}%</span>`;
+      document.getElementById('mMarginGrid').innerHTML = `
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2">
+          <div class="flex justify-between"><span class="text-slate-400">毛利率</span><b class="font-mono text-white">${s.gm !== null && s.gm !== undefined ? s.gm+'%' : '--'}</b></div>
+          <div class="flex justify-between text-[10px] mt-0.5 font-mono">${arrow(s.gmQoQ,'QoQ')}${arrow(s.gmYoY,'YoY')}</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2">
+          <div class="flex justify-between"><span class="text-slate-400">營益率</span><b class="font-mono text-white">${s.om !== null && s.om !== undefined ? s.om+'%' : '--'}</b></div>
+          <div class="flex justify-between text-[10px] mt-0.5 font-mono">${arrow(s.omQoQ,'QoQ')}${arrow(s.omYoY,'YoY')}</div>
+        </div>
+      `;
+
+      const modeName = s.valMode === 'PB' ? '股價淨值比 (PB)' : '本益比 (PE)';
+      const modeTip = s.valMode === 'PB' ? `EPS≤0 自動切換淨值 ${s.bvps || '-'} 元` : `基準：${s.bandSrc || '同業區間'}`;
+      const zCol = s.valZone === '低估' ? 'text-emerald-300' : (s.valZone === '合理' ? 'text-amber-300' : 'text-rose-300');
+      const vPos = Math.max(0, Math.min(100, Number(s.valPos || 50)));
+      document.getElementById('mValRiver').innerHTML = `
+        <div class="flex justify-between items-center text-[11px]">
+          <span class="text-slate-300 font-semibold">${modeName}：<b class="font-mono text-white">${s.currMult || '--'} 倍</b></span>
+          <span class="font-bold ${zCol}">${s.valZone || '資料不足'} <span class="text-[9.5px] text-slate-500 font-normal">(${modeTip})</span></span>
+        </div>
+        <div class="relative h-2.5 rounded-full overflow-hidden flex">
+          <div class="flex-1 bg-emerald-500/60"></div>
+          <div class="flex-1 bg-amber-500/60"></div>
+          <div class="flex-1 bg-rose-500/60"></div>
+          <div class="absolute top-0 bottom-0 w-1.5 bg-white shadow border border-slate-950 rounded-full" style="left:calc(${vPos}% - 3px)"></div>
+        </div>
+        <div class="flex justify-between text-[9.5px] font-mono text-slate-400">
+          <span>低估 ≤ ${s.bandLow || '-'}x</span>
+          <span>合理 ${s.bandMid || '-'}x</span>
+          <span>昂貴 ≥ ${s.bandHigh || '-'}x</span>
+        </div>
+      `;
+
+      const fairUps = (s.fairUpside !== null && s.fairUpside !== undefined) ? fmtPct(s.fairUpside, 1) : '--';
+      const optUps = (s.optUpside !== null && s.optUpside !== undefined) ? fmtPct(s.optUpside, 1) : '--';
+      const valRR = (s.fairTarget && s.price > s.defensePrice) ? ((s.fairTarget - s.price) / (s.price - s.defensePrice)).toFixed(2) : '--';
+      document.getElementById('mTargetGrid').innerHTML = `
+        <div class="bg-sky-500/10 border border-sky-500/30 rounded-lg p-2">
+          <div class="text-[10px] text-sky-300">保守 / 合理目標價</div>
+          <div class="font-mono font-bold text-white text-sm">${s.fairTarget || '--'} <span class="text-[11px] ${(s.fairUpside||0)>=0?'text-rose-400':'text-emerald-400'}">${fairUps}</span></div>
+          <div class="text-[9.5px] text-slate-400">估值賺賠比 ≈ ${valRR}</div>
+        </div>
+        <div class="bg-rose-500/10 border border-rose-500/30 rounded-lg p-2">
+          <div class="text-[10px] text-rose-300">樂觀目標價</div>
+          <div class="font-mono font-bold text-white text-sm">${s.optTarget || '--'} <span class="text-[11px] ${(s.optUpside||0)>=0?'text-rose-400':'text-emerald-400'}">${optUps}</span></div>
+          <div class="text-[9.5px] text-slate-400">技術前高參考 ${s.targetPrice || '--'}</div>
+        </div>
+      `;
+
+      document.getElementById('diagModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('diagModal').classList.add('hidden');
+      window._diagStock = null;
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
